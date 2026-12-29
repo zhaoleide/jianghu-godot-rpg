@@ -231,15 +231,15 @@ func cast_skill_slot(slot_num: int) -> bool:
 	for h_idx: int in range(hits):
 		var delay: float = float(h_idx) * 0.085
 		if delay <= 0.0:
-			_apply_hit_wave(impacted, dmg_mult, c2)
+			_apply_hit_wave(impacted, dmg_mult, c2, h_idx)
 		else:
 			var tw: Tween = create_tween()
 			tw.tween_interval(delay)
-			tw.tween_callback(_apply_hit_wave.bind(impacted, dmg_mult, c2))
+			tw.tween_callback(_apply_hit_wave.bind(impacted, dmg_mult, c2, h_idx))
 	return true
 
 
-func _apply_hit_wave(targets: Array[EnemyActor], dmg_mult: float, accent: Color) -> void:
+func _apply_hit_wave(targets: Array[EnemyActor], dmg_mult: float, accent: Color, hit_index: int = 0) -> void:
 	var base_atk: float = float(GameState.get_atk()) * dmg_mult
 	for e: EnemyActor in targets:
 		if not is_instance_valid(e) or not e.is_alive:
@@ -251,7 +251,7 @@ func _apply_hit_wave(targets: Array[EnemyActor], dmg_mult: float, accent: Color)
 		if vfx != null:
 			var pop_col: Color = Color(1.0, 0.88, 0.22) if is_crit else accent.lerp(Color.WHITE, 0.45)
 			var txt: String = ("暴击 %d!" % dmg) if is_crit else ("%d" % dmg)
-			vfx.spawn_floating_number(e.global_position, txt, pop_col, is_crit)
+			vfx.spawn_floating_number(e.global_position, txt, pop_col, is_crit, hit_index)
 
 
 func _on_enemy_defeated(enemy: EnemyActor) -> void:

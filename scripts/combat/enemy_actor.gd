@@ -1,7 +1,8 @@
 class_name EnemyActor
 extends Node3D
 
-## Monster actor with patrol/aggro/chase/attack AI, safe-zone leash, selection ring, and overhead HP bar.
+## Monster actor with real Skeleton/AnimationPlayer playback (Idle/Walk/Gallop/Attack/Hit),
+## patrol/aggro/chase/attack AI, safe-zone leash, crisp selection rune ring, and overhead HP bar.
 
 signal defeated(enemy: EnemyActor)
 
@@ -22,6 +23,12 @@ var home_pos: Vector3 = Vector3.ZERO
 var is_alive: bool = true
 
 var _rig_body: Node3D = null
+var _anim_player: AnimationPlayer = null
+var _clip_idle: String = ""
+var _clip_move: String = ""
+var _clip_attack: String = ""
+var _clip_hit: String = ""
+var _last_clip: String = ""
 var _select_ring: MeshInstance3D = null
 var _hp_bar_fill: MeshInstance3D = null
 var _name_label: Label3D = null
@@ -30,6 +37,7 @@ var _patrol_timer: float = 0.0
 var _patrol_dir: Vector3 = Vector3.ZERO
 var _anim_t: float = 0.0
 var _hurt_flash: float = 0.0
+var _attack_anim: float = 0.0
 var _player_ref: Node3D = null
 
 
@@ -56,8 +64,10 @@ func setup(data: Dictionary, spawn_pos: Vector3, player_ref: Node3D) -> void:
 	)
 	_rig_body = rig["root"] as Node3D
 	add_child(_rig_body)
+	_anim_player = rig.get("anim_player") as AnimationPlayer
+	_resolve_monster_clips()
+	_play_clip(_clip_idle)
 
-	# Clickable collision body for left-click monster targeting
 	var area: StaticBody3D = StaticBody3D.new()
 	area.name = "TargetBody"
 	area.set_meta("enemy_ref", self)
@@ -70,33 +80,34 @@ func setup(data: Dictionary, spawn_pos: Vector3, player_ref: Node3D) -> void:
 	area.add_child(cs)
 	add_child(area)
 
-	# Classic red target selection ring underfoot
 	_select_ring = MeshInstance3D.new()
 	var rm: PlaneMesh = PlaneMesh.new()
-	var rs: float = 3.6 if is_boss else 2.2
+	var rs: float = 3.8 if is_boss else 2.4
 	rm.size = Vector2(rs, rs)
 	_select_ring.mesh = rm
 	var rmat: ShaderMaterial = ShaderMaterial.new()
-	rmat.shader = load("res://shaders/skill_rune_circle.gdshader") as Shader
-	rmat.set_shader_parameter("primary_color", Color(1.0, 0.18, 0.14))
-	rmat.set_shader_parameter("secondary_color", Color(1.0, 0.72, 0.25))
-	rmat.set_shader_parameter("pattern_mode", 0.0)
-	rmat.set_shader_parameter("progress", 0.5)
+	rmat.shader = load("res://shaders/vfx_rune_tex.gdshader") as Shader
+	var btex: Texture2D = load("res://assets/textures/vfx/vfx_bagua_array.png") as Texture2D
+	if btex != null:
+		rmat.set_shader_parameter("rune_tex", btex)
+		rmat.set_shader_parameter("use_rune_tex", true)
+	rmat.set_shader_parameter("primary_color", Color(1.0, 0.16, 0.12))
+	rmat.set_shader_parameter("secondary_color", Color(1.0, 0.76, 0.22))
+	rmat.set_shader_parameter("progress", 0.48)
 	rmat.set_shader_parameter("intensity", 2.0)
 	_select_ring.material_override = rmat
 	_select_ring.position = Vector3(0.0, 0.10, 0.0)
 	_select_ring.visible = false
 	add_child(_select_ring)
 
-	# Overhead nameplate + miniature HP bar
-	var bar_y: float = 3.1 if is_boss else 1.95
+	var bar_y: float = 3.15 if is_boss else 1.98
 	_name_label = Label3D.new()
 	_name_label.text = "%s Lv.%d" % [display_name, level]
 	_name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_name_label.font_size = 34 if is_boss else 28
+	_name_label.font_size = 30 if is_boss else 26
 	_name_label.outline_size = 8
 	_name_label.modulate = Color(1.0, 0.48, 0.36) if is_boss else Color(1.0, 0.92, 0.78)
-	_name_label.position = Vector3(0.0, bar_y + 0.36, 0.0)
+	_name_label.position = Vector3(0.0, bar_y + 0.34, 0.0)
 	add_child(_name_label)
 
 	var bg_bar: MeshInstance3D = MeshInstance3D.new()
@@ -124,6 +135,29 @@ func setup(data: Dictionary, spawn_pos: Vector3, player_ref: Node3D) -> void:
 	add_child(_hp_bar_fill)
 
 
+func _resolve_monster_clips() -> void:
+	if _anim_player == null:
+		return
+	for raw_name: String in _anim_player.get_animation_list():
+		var low: String = raw_name.to_lower()
+		if _clip_idle.is_empty() and "idle" in low and "hit" not in low:
+			_clip_idle = raw_name
+		elif _clip_move.is_empty() and ("walk" in low or "gallop" in low or "jump" in low or "run" in low):
+			if "attack" not in low and "death" not in low:
+				_clip_move = raw_name
+		elif _clip_attack.is_empty() and ("attack" in low or "headbutt" in low):
+			_clip_attack = raw_name
+		elif _clip_hit.is_empty() and "hitreact" in low:
+			_clip_hit = raw_name
+
+
+func _play_clip(clip_name: String, speed_scale: float = 1.0) -> void:
+	if _anim_player == null or clip_name.is_empty() or clip_name == _last_clip:
+		return
+	_anim_player.play(clip_name, 0.16, speed_scale)
+	_last_clip = clip_name
+
+
 func set_selected(selected: bool) -> void:
 	if _select_ring != null:
 		_select_ring.visible = selected
@@ -133,7 +167,9 @@ func apply_damage(amount: int) -> bool:
 	if not is_alive:
 		return false
 	hp = maxi(0, hp - amount)
-	_hurt_flash = 0.18
+	_hurt_flash = 0.22
+	if not _clip_hit.is_empty():
+		_play_clip(_clip_hit, 1.3)
 	_update_hp_bar()
 	if hp <= 0:
 		is_alive = false
@@ -149,6 +185,8 @@ func respawn() -> void:
 	is_alive = true
 	position = home_pos
 	visible = true
+	_last_clip = ""
+	_play_clip(_clip_idle)
 	_update_hp_bar()
 
 
@@ -165,17 +203,17 @@ func _process(delta: float) -> void:
 	_anim_t += delta
 	if _attack_cd > 0.0:
 		_attack_cd -= delta
+	if _attack_anim > 0.0:
+		_attack_anim = maxf(0.0, _attack_anim - delta)
 	if _hurt_flash > 0.0:
 		_hurt_flash = maxf(0.0, _hurt_flash - delta)
-		if _rig_body != null:
+		if _rig_body != null and _anim_player == null:
 			_rig_body.position.y = sin(_hurt_flash * 40.0) * 0.12
-	elif _rig_body != null:
-		_rig_body.position.y = absf(sin(_anim_t * 3.8)) * 0.06
 
 	if _select_ring != null and _select_ring.visible:
-		_select_ring.rotate_y(delta * 1.5)
+		_select_ring.rotate_y(delta * 1.3)
 
-	# Keep enemies out of Xuanbo Town safe plaza (z < 33)
+	var moving: bool = false
 	if _player_ref != null and _player_ref.global_position.z > 33.5:
 		var dist_to_player: float = global_position.distance_to(_player_ref.global_position)
 		if dist_to_player <= aggro_range and global_position.distance_to(home_pos) < 18.0:
@@ -184,21 +222,30 @@ func _process(delta: float) -> void:
 			if dir.length() > attack_range:
 				var step_dir: Vector3 = dir.normalized()
 				position += step_dir * speed * delta
+				moving = true
 				if _rig_body != null:
 					_rig_body.rotation.y = atan2(step_dir.x, step_dir.z)
 			elif _attack_cd <= 0.0:
 				_attack_cd = 1.65
+				_attack_anim = 0.55
+				_play_clip(_clip_attack, 1.2)
 				GameState.take_damage(atk)
 		else:
-			_patrol_idle(delta)
+			moving = _patrol_idle(delta)
 	else:
-		_patrol_idle(delta)
+		moving = _patrol_idle(delta)
+
+	if _hurt_flash <= 0.0 and _attack_anim <= 0.0:
+		if moving and not _clip_move.is_empty():
+			_play_clip(_clip_move, 1.0)
+		else:
+			_play_clip(_clip_idle, 1.0)
 
 	position.z = maxf(position.z, 34.5)
 	position.y = TerrainHeight.get_height(position.x, position.z)
 
 
-func _patrol_idle(delta: float) -> void:
+func _patrol_idle(delta: float) -> bool:
 	_patrol_timer -= delta
 	if _patrol_timer <= 0.0:
 		_patrol_timer = randf_range(2.2, 4.4)
@@ -212,3 +259,5 @@ func _patrol_idle(delta: float) -> void:
 	position += _patrol_dir * speed * 0.35 * delta
 	if _patrol_dir.length_squared() > 0.04 and _rig_body != null:
 		_rig_body.rotation.y = lerp_angle(_rig_body.rotation.y, atan2(_patrol_dir.x, _patrol_dir.z), delta * 4.0)
+		return true
+	return false

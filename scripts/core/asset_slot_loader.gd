@@ -6,7 +6,7 @@ extends Node
 const USER_MODELS_DIR: String = "user://custom_models"
 
 const SLOTS: Dictionary = {
-	"player/hero": {"label": "主角（5头身Q版）", "height": 1.72, "align_bottom": true},
+	"player/hero": {"label": "主角（Blender精修武侠）", "height": 1.72, "align_bottom": true},
 	"weapons/weapon_blade": {"label": "刀客 · 霸王大刀", "height": 1.45, "align_bottom": false},
 	"weapons/weapon_sword": {"label": "剑客 · 青锋长剑", "height": 1.35, "align_bottom": false},
 	"weapons/weapon_spear": {"label": "枪客 · 盘龙长枪", "height": 2.25, "align_bottom": false},
@@ -20,19 +20,28 @@ const SLOTS: Dictionary = {
 	"enemies/boar": {"label": "野怪 · 狂暴野猪", "height": 1.25, "align_bottom": true},
 	"enemies/wolf": {"label": "野怪 · 荒原灰狼", "height": 1.30, "align_bottom": true},
 	"enemies/bandit_boss": {"label": "首领 · 血斧山贼首领", "height": 2.35, "align_bottom": true},
-	"architecture/xuanbo_main_hall": {"label": "建筑 · 泫勃门主大殿", "height": 11.5, "align_bottom": true},
-	"architecture/xuanbo_paifang": {"label": "建筑 · 南门牌坊", "height": 8.0, "align_bottom": true},
-	"architecture/xuanbo_smith": {"label": "建筑 · 刀剑笑铁匠铺", "height": 6.2, "align_bottom": true},
-	"architecture/xuanbo_inn": {"label": "建筑 · 金香玉客栈", "height": 8.8, "align_bottom": true},
+	"architecture/xuanbo_main_hall": {"label": "建筑 · 泫勃门主大殿", "height": 11.8, "align_bottom": true},
+	"architecture/xuanbo_paifang": {"label": "建筑 · 南门牌坊", "height": 8.4, "align_bottom": true},
+	"architecture/xuanbo_smith": {"label": "建筑 · 刀剑笑铁匠铺", "height": 6.4, "align_bottom": true},
+	"architecture/xuanbo_inn": {"label": "建筑 · 金香玉客栈", "height": 9.2, "align_bottom": true},
 	"architecture/xuanbo_lantern_post": {"label": "道具 · 灯笼柱", "height": 3.8, "align_bottom": true},
-	"architecture/xuanbo_banner": {"label": "道具 · 门派旗帜", "height": 4.6, "align_bottom": true},
+	"architecture/xuanbo_banner": {"label": "道具 · 门派旗帜", "height": 4.8, "align_bottom": true},
+	"architecture/xuanbo_wall_segment": {"label": "建筑 · 琉璃瓦庭院城墙", "height": 4.1, "align_bottom": true},
+	"architecture/xuanbo_corner_tower": {"label": "建筑 · 城角望楼", "height": 9.2, "align_bottom": true},
+	"architecture/xuanbo_signpost": {"label": "道具 · 飞檐路牌", "height": 3.1, "align_bottom": true},
+	"props/prop_wuxia_cloak": {"label": "挂件 · 门派披风", "height": 0.96, "align_bottom": false},
+	"props/prop_topknot": {"label": "挂件 · 侠客发髻红带", "height": 0.36, "align_bottom": false},
+	"props/prop_boss_axe": {"label": "兵器 · 血斧双刃", "height": 1.45, "align_bottom": false},
+	"props/prop_barrel": {"label": "道具 · 木桶", "height": 0.95, "align_bottom": true},
+	"props/prop_crate": {"label": "道具 · 木箱", "height": 0.85, "align_bottom": true},
+	"props/prop_bonfire": {"label": "道具 · 篝火", "height": 0.82, "align_bottom": true},
 }
 
 var _loaded_sources: Dictionary = {}
 
 
 func _ready() -> void:
-	for cat: String in ["player", "weapons", "npcs", "enemies", "architecture"]:
+	for cat: String in ["player", "weapons", "npcs", "enemies", "architecture", "props", "nature", "vfx"]:
 		var dir_path: String = ProjectSettings.globalize_path(USER_MODELS_DIR + "/" + cat)
 		DirAccess.make_dir_recursive_absolute(dir_path)
 
@@ -108,7 +117,12 @@ func _compute_combined_aabb(node: Node, parent_xform: Transform3D) -> AABB:
 	var has_box: bool = false
 	if node is VisualInstance3D:
 		var local_box: AABB = (node as VisualInstance3D).get_aabb()
-		var world_box: AABB = cur_xform * local_box
+		var use_xform: Transform3D = cur_xform
+		if node is MeshInstance3D and (node as MeshInstance3D).skin != null:
+			var sc: Vector3 = cur_xform.basis.get_scale()
+			if sc.x > 20.0 or sc.y > 20.0 or sc.z > 20.0:
+				use_xform = Transform3D(Basis.IDENTITY, cur_xform.origin)
+		var world_box: AABB = use_xform * local_box
 		result = world_box
 		has_box = true
 	for child: Node in node.get_children():

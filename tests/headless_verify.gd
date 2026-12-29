@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Comprehensive headless regression test verifying Phase 1 Scheme A systems.
+## Comprehensive headless regression test verifying Phase 2 Blender + CC0 + VFX overhaul.
 ## Uses dynamic Node references so SceneTree --script compiles cleanly before autoload registration.
 
 var _errors: Array[String] = []
@@ -38,25 +38,57 @@ func _run_tests() -> void:
 			total_skills += ((c as Dictionary).get("skills", []) as Array).size()
 	_assert_true(total_skills == 15, "Expected 15 skills (5x3), got %d" % total_skills)
 
-	# 2. Verify all 11 built-in UV-mapped GLB assets load cleanly
+	# 2. Verify all Phase 2 bundled GLB assets load cleanly through AssetSlots
 	var required_glbs: Array[String] = [
+		"player/hero",
+		"npcs/xuanbo_master",
+		"npcs/daojianxiao",
+		"npcs/jinxiangyu",
+		"npcs/weidabao",
+		"enemies/frog",
+		"enemies/boar",
+		"enemies/wolf",
+		"enemies/bandit_boss",
 		"architecture/xuanbo_main_hall",
 		"architecture/xuanbo_paifang",
 		"architecture/xuanbo_smith",
 		"architecture/xuanbo_inn",
 		"architecture/xuanbo_lantern_post",
 		"architecture/xuanbo_banner",
+		"architecture/xuanbo_wall_segment",
+		"architecture/xuanbo_corner_tower",
+		"architecture/xuanbo_signpost",
 		"weapons/weapon_blade",
 		"weapons/weapon_sword",
 		"weapons/weapon_spear",
 		"weapons/weapon_bow",
 		"weapons/weapon_staff",
+		"props/prop_wuxia_cloak",
+		"props/prop_topknot",
+		"props/prop_boss_axe",
+		"props/prop_barrel",
+		"props/prop_crate",
+		"props/prop_bonfire",
 	]
 	for sid: String in required_glbs:
 		var loaded: Node3D = slots.call("try_load_slot", sid, -1.0, -1) as Node3D
 		_assert_true(loaded != null, "GLB failed to load: " + sid)
 		if loaded != null:
 			loaded.queue_free()
+
+	# 2.5 Verify 7 sculpted VFX GLBs and 6 hand-painted VFX masks exist and load
+	for mname: String in [
+		"vfx_slash_crescent", "vfx_vortex_helix", "vfx_spirit_sword",
+		"vfx_lightning_bolt", "vfx_shockwave_dome", "vfx_arrow_streak", "vfx_talisman_scroll",
+	]:
+		var vp: String = "res://assets/models/vfx/%s.glb" % mname
+		_assert_true(ResourceLoader.exists(vp), "VFX GLB missing: " + vp)
+	for tname: String in [
+		"vfx_slash_brush", "vfx_flame_swirl", "vfx_bagua_array",
+		"vfx_lotus_array", "vfx_ground_cracks", "vfx_spark_streak",
+	]:
+		var tp: String = "res://assets/textures/vfx/%s.png" % tname
+		_assert_true(ResourceLoader.exists(tp), "VFX texture missing: " + tp)
 
 	# 3. Verify MainWorld instantiates with town, NPCs, monsters, and HUD
 	var packed: PackedScene = load("res://scenes/MainWorld.tscn") as PackedScene
@@ -73,10 +105,12 @@ func _run_tests() -> void:
 	var wb: Node3D = world.get("world_builder") as Node3D
 	var player: Node3D = world.get("player") as Node3D
 	var cs: Node3D = world.get("combat_system") as Node3D
+	var vfx: Node3D = world.get("vfx_factory") as Node3D
 	var hud: CanvasLayer = world.get("hud") as CanvasLayer
 	_assert_true(wb != null, "WorldBuilder missing")
 	_assert_true(player != null, "Player missing")
 	_assert_true(cs != null, "CombatSystem missing")
+	_assert_true(vfx != null, "SkillVfxFactory missing")
 	_assert_true(hud != null, "GameHUD missing")
 	_assert_true(wb.get("main_hall_node") != null, "Main hall missing")
 	_assert_true(wb.get("paifang_node") != null, "Paifang missing")
@@ -84,12 +118,12 @@ func _run_tests() -> void:
 	var enemies_arr: Array = cs.get("enemies") as Array
 	_assert_true(enemies_arr.size() >= 10, "Expected >= 10 monsters across 4 zones")
 
-	# 4. Test cloak switching (3 cloaks)
+	# 4. Verify cloak switching (3 cloaks)
 	for i: int in range(3):
 		gs.call("set_cloak", i)
 		_assert_true(int(gs.get("cloak_index")) == i, "Cloak switch failed for index %d" % i)
 
-	# 5. Test enhancement +0 -> +6 -> +8 -> +10 glow tiers
+	# 5. Verify enhancement +0 -> +6 -> +8 -> +10 glow tiers
 	var tier_map: Dictionary = {0: 0, 6: 2, 8: 3, 10: 4}
 	var w_glow: Node = player.get("weapon_glow") as Node
 	for lvl: Variant in tier_map.keys():
@@ -97,20 +131,20 @@ func _run_tests() -> void:
 		await process_frame
 		_assert_true(int(w_glow.call("get_active_tier")) == int(tier_map[lvl]), "Glow tier mismatch at +%d" % int(lvl))
 
-	# 6. Test Qinggong & Meditate toggles
+	# 6. Verify Qinggong & Meditate toggles
 	_assert_true(bool(player.call("toggle_qinggong")), "Qinggong failed to turn ON")
 	_assert_true(not bool(player.call("toggle_qinggong")), "Qinggong failed to turn OFF")
 	_assert_true(bool(player.call("toggle_meditate")), "Meditate failed to turn ON")
 	_assert_true(not bool(player.call("toggle_meditate")), "Meditate failed to turn OFF")
 
-	# 7. Test Job-1 advancement at Level 10
+	# 7. Verify Job-1 advancement at Level 10
 	gs.set("level", 10)
 	gs.call("recalc_stats", true)
 	_assert_true(bool(gs.call("can_advance_job1")), "Should be eligible for Job-1 at Lv.10")
 	_assert_true(bool(gs.call("advance_job1")), "Job-1 advancement failed")
 	_assert_true(int(gs.get("job_tier")) == 1, "job_tier should be 1 after advancement")
 
-	# 8. Test switching across all 5 classes & casting ALL 15 skills
+	# 8. Verify switching across all 5 classes & casting ALL 15 skills
 	var target_enemy: Node3D = enemies_arr[0] as Node3D
 	player.global_position = target_enemy.global_position + Vector3(0.0, 0.0, -3.2)
 	cs.call("select_enemy", target_enemy)
@@ -127,14 +161,15 @@ func _run_tests() -> void:
 			_assert_true(ok_cast, "Skill cast failed for %s slot %d" % [cid, slot_num])
 			await process_frame
 
-	# 8.5 Verify basic attack (J / click locked enemy)
-	target_enemy.respawn()
+	target_enemy.call("respawn")
 	cs.call("select_enemy", target_enemy)
 	_assert_true(bool(cs.call("cast_basic_attack")), "Basic attack failed")
 
-	# 9. Test Rage Burst & EXP/Loot progression
+	# 9. Verify Rage Burst, Level-Up & Enhance VFX hooks + EXP/Loot
 	gs.set("rage", 100.0)
 	_assert_true(bool(gs.call("trigger_rage_burst")), "Rage burst failed when rage=100")
+	vfx.call("spawn_level_up_pillar", player.global_position, true)
+	vfx.call("spawn_enhance_result", player.global_position, 10, true)
 	var kills_before: int = int(gs.get("kills_total"))
 	gs.call("add_exp_and_loot", 500, 300, true, true)
 	_assert_true(int(gs.get("kills_total")) == kills_before + 1, "kills_total did not increment")
@@ -152,6 +187,7 @@ func _run_tests() -> void:
 		"skills": total_skills,
 		"enemies": enemies_arr.size(),
 		"npcs": (wb.get("npc_nodes") as Dictionary).size(),
+		"slots_checked": required_glbs.size(),
 		"details": _errors,
 	}
 	print(JSON.stringify(summary))

@@ -2,16 +2,23 @@ class_name PlayerController
 extends CharacterBody3D
 
 ## Option-3 hybrid MMORPG controller: WASD + Left-click ground move + jump/Qinggong + Meditate + Rage Aura.
-## Supports live 5-class weapon .glb hot-swap, +0..+10 WeaponGlowController, and 3 faction cloaks.
+## Supports live 5-class sculpted weapon hot-swap, +0..+10 WeaponGlowController, WeaponTrail3D, and 3 cloaks.
 
 signal interacted_npc(npc_id: String)
 
 var orbit_camera: OrbitCamera = null
 var rig: Dictionary = {}
 var weapon_glow: WeaponGlowController = WeaponGlowController.new()
+var weapon_trail: WeaponTrail3D = WeaponTrail3D.new()
 var current_weapon_node: Node3D = null
 var _rage_aura_ring: MeshInstance3D = null
 var _qinggong_particles: CPUParticles3D = null
+var _anim_player: AnimationPlayer = null
+var _clip_idle: String = ""
+var _clip_run: String = ""
+var _clip_attack: String = ""
+var _clip_sit: String = ""
+var _last_clip: String = ""
 
 var _click_target: Vector3 = Vector3.ZERO
 var _has_click_target: bool = false
@@ -24,6 +31,7 @@ var _gravity: float = 22.0
 func _ready() -> void:
 	name = "Player"
 	add_child(weapon_glow)
+	add_child(weapon_trail)
 	_setup_collision()
 	_rebuild_visuals()
 	_setup_auras()
@@ -58,32 +66,54 @@ func _rebuild_visuals() -> void:
 	)
 	var root_node: Node3D = rig["root"] as Node3D
 	add_child(root_node)
+	_anim_player = rig.get("anim_player") as AnimationPlayer
+	_resolve_anim_clips()
 	_equip_class_weapon()
 
 
+func _resolve_anim_clips() -> void:
+	_clip_idle = ""
+	_clip_run = ""
+	_clip_attack = ""
+	_clip_sit = ""
+	if _anim_player == null:
+		return
+	for raw_name: String in _anim_player.get_animation_list():
+		var low: String = raw_name.to_lower()
+		if _clip_idle.is_empty() and "idle" in low and "hit" not in low:
+			_clip_idle = raw_name
+		elif _clip_run.is_empty() and ("run" in low or "walk" in low):
+			_clip_run = raw_name
+		elif _clip_attack.is_empty() and ("attack" in low or "slash" in low or "sword" in low):
+			_clip_attack = raw_name
+		elif _clip_sit.is_empty() and ("sit" in low or "kneel" in low or "eat" in low):
+			_clip_sit = raw_name
+
+
 func _setup_auras() -> void:
-	# Pulsing crimson-gold Rage Burst aura ring underfoot
 	_rage_aura_ring = MeshInstance3D.new()
 	var plane: PlaneMesh = PlaneMesh.new()
-	plane.size = Vector2(3.4, 3.4)
+	plane.size = Vector2(4.2, 4.2)
 	_rage_aura_ring.mesh = plane
 	var r_mat: ShaderMaterial = ShaderMaterial.new()
-	r_mat.shader = load("res://shaders/skill_rune_circle.gdshader") as Shader
-	r_mat.set_shader_parameter("primary_color", Color(1.0, 0.25, 0.08))
-	r_mat.set_shader_parameter("secondary_color", Color(1.0, 0.88, 0.25))
-	r_mat.set_shader_parameter("pattern_mode", 0.0)
-	r_mat.set_shader_parameter("progress", 0.5)
+	r_mat.shader = load("res://shaders/vfx_rune_tex.gdshader") as Shader
+	var btex: Texture2D = load("res://assets/textures/vfx/vfx_bagua_array.png") as Texture2D
+	if btex != null:
+		r_mat.set_shader_parameter("rune_tex", btex)
+		r_mat.set_shader_parameter("use_rune_tex", true)
+	r_mat.set_shader_parameter("primary_color", Color(1.0, 0.25, 0.06))
+	r_mat.set_shader_parameter("secondary_color", Color(1.0, 0.88, 0.22))
+	r_mat.set_shader_parameter("progress", 0.45)
 	r_mat.set_shader_parameter("intensity", 2.4)
 	_rage_aura_ring.material_override = r_mat
 	_rage_aura_ring.position = Vector3(0.0, 0.12, 0.0)
 	_rage_aura_ring.visible = false
 	add_child(_rage_aura_ring)
 
-	# Qinggong wind sparkles when active
 	_qinggong_particles = CPUParticles3D.new()
 	_qinggong_particles.position = Vector3(0.0, 0.35, 0.0)
 	_qinggong_particles.amount = 24
-	_qinggong_particles.lifetime = 0.55
+	_qinggong_particles.lifetime = 0.50
 	_qinggong_particles.local_coords = false
 	_qinggong_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 	_qinggong_particles.emission_ring_radius = 0.55
@@ -95,28 +125,16 @@ func _setup_auras() -> void:
 	_qinggong_particles.initial_velocity_max = 1.6
 	_qinggong_particles.color = Color(0.65, 0.96, 1.0)
 	var q: QuadMesh = QuadMesh.new()
-	q.size = Vector2(0.22, 0.22)
-	var grad: Gradient = Gradient.new()
-	grad.colors = PackedColorArray([
-		Color(1.0, 1.0, 1.0, 1.0),
-		Color(0.55, 0.95, 1.0, 0.55),
-		Color(0.3, 0.85, 1.0, 0.0),
-	])
-	grad.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
-	var gtex: GradientTexture2D = GradientTexture2D.new()
-	gtex.gradient = grad
-	gtex.fill = GradientTexture2D.FILL_RADIAL
-	gtex.fill_from = Vector2(0.5, 0.5)
-	gtex.fill_to = Vector2(0.5, 0.0)
-	gtex.width = 48
-	gtex.height = 48
+	q.size = Vector2(0.24, 0.24)
+	var stex: Texture2D = load("res://assets/textures/vfx/vfx_spark_streak.png") as Texture2D
 	var qm: StandardMaterial3D = StandardMaterial3D.new()
 	qm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	qm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	qm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	qm.vertex_color_use_as_albedo = true
 	qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	qm.albedo_texture = gtex
+	if stex != null:
+		qm.albedo_texture = stex
 	q.material = qm
 	_qinggong_particles.mesh = q
 	_qinggong_particles.emitting = false
@@ -129,6 +147,7 @@ func _equip_class_weapon() -> void:
 		return
 	if current_weapon_node != null and is_instance_valid(current_weapon_node):
 		weapon_glow.clear()
+		weapon_trail.clear_trail()
 		current_weapon_node.queue_free()
 		current_weapon_node = null
 
@@ -141,6 +160,10 @@ func _equip_class_weapon() -> void:
 	socket.add_child(w_node)
 	weapon_glow.attach_to_weapon(w_node)
 	weapon_glow.apply_level(GameState.enhance_level)
+	weapon_trail.attach_to_weapon(w_node)
+	var c1: Color = Color.from_string(str(c.get("primary_color", "#38d8ff")), Color.CYAN)
+	var c2: Color = Color.from_string(str(c.get("secondary_color", "#ffffff")), Color.WHITE)
+	weapon_trail.set_colors(c1, c2)
 
 
 func set_click_move_destination(dest: Vector3) -> void:
@@ -230,14 +253,12 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# Keep player inside scenic valley bounds
 	var clamped_x: float = clampf(global_position.x, -78.0, 78.0)
 	var clamped_z: float = clampf(global_position.z, -27.5, 86.0)
 	if clamped_x != global_position.x or clamped_z != global_position.z:
 		global_position.x = clamped_x
 		global_position.z = clamped_z
 
-	# Ground clamp safety so player never falls through seams
 	var floor_h: float = TerrainHeight.get_height(global_position.x, global_position.z)
 	if global_position.y < floor_h - 0.05:
 		global_position.y = floor_h
@@ -248,6 +269,7 @@ func _physics_process(delta: float) -> void:
 		_facing_yaw = lerp_angle(_facing_yaw, desired_yaw, clampf(delta * 12.0, 0.0, 1.0))
 
 	_animate_rig(delta, move_dir.length())
+	weapon_trail.emitting = _attack_anim_timer > 0.05
 
 	if _rage_aura_ring != null:
 		_rage_aura_ring.visible = GameState.rage_burst_timer > 0.0
@@ -265,54 +287,45 @@ func _animate_rig(delta: float, move_amount: float) -> void:
 	var root_node: Node3D = rig.get("root") as Node3D
 	if root_node != null:
 		root_node.rotation.y = _facing_yaw
-	if bool(rig.get("is_custom", false)):
-		return
 
-	var body_root: Node3D = rig.get("body_root") as Node3D
-	var arm_l: Node3D = rig.get("left_arm") as Node3D
-	var arm_r: Node3D = rig.get("right_arm") as Node3D
-	var leg_l: Node3D = rig.get("left_leg") as Node3D
-	var leg_r: Node3D = rig.get("right_leg") as Node3D
 	var cloak_p: Node3D = rig.get("cloak_pivot") as Node3D
-
-	if GameState.meditating:
-		if body_root != null:
-			body_root.position.y = lerpf(body_root.position.y, -0.26 + sin(_anim_time * 3.0) * 0.04, delta * 8.0)
-			body_root.rotation.x = lerpf(body_root.rotation.x, 0.0, delta * 8.0)
-		if leg_l != null:
-			leg_l.rotation.x = -1.25
-		if leg_r != null:
-			leg_r.rotation.x = -1.25
-		if arm_l != null:
-			arm_l.rotation.x = -0.55
-		if arm_r != null:
-			arm_r.rotation.x = -0.55
-		return
-
-	if body_root != null:
-		var bob: float = absf(sin(_anim_time * (14.0 if GameState.qinggong_active else 9.5))) * 0.08 * move_amount
-		body_root.position.y = bob + (0.02 * sin(_anim_time * 2.8) if move_amount < 0.05 else 0.0)
-		var lean: float = (0.28 if GameState.qinggong_active else 0.09) * move_amount
-		body_root.rotation.x = lerpf(body_root.rotation.x, lean, delta * 10.0)
-
-	var stride: float = sin(_anim_time * (14.0 if GameState.qinggong_active else 9.5)) * 0.65 * move_amount
-	if leg_l != null:
-		leg_l.rotation.x = stride
-	if leg_r != null:
-		leg_r.rotation.x = -stride
-	if arm_l != null:
-		arm_l.rotation.x = -stride * 0.7
-	if arm_r != null:
-		if _attack_anim_timer > 0.0:
-			var t: float = 1.0 - (_attack_anim_timer / 0.42)
-			arm_r.rotation.x = lerpf(-2.1, 0.85, t)
-			arm_r.rotation.z = sin(t * PI) * 0.65
-		else:
-			arm_r.rotation.x = lerpf(arm_r.rotation.x, stride * 0.45 - 0.18, delta * 10.0)
-			arm_r.rotation.z = lerpf(arm_r.rotation.z, 0.0, delta * 10.0)
 	if cloak_p != null:
-		var flutter: float = 0.08 + move_amount * (0.68 if GameState.qinggong_active else 0.36)
-		cloak_p.rotation.x = flutter + sin(_anim_time * 7.5) * 0.09
+		var flutter: float = 0.10 + move_amount * (0.62 if GameState.qinggong_active else 0.34)
+		cloak_p.rotation.x = flutter + sin(_anim_time * 7.2) * 0.08
+
+	if _anim_player != null:
+		var target_clip: String = _clip_idle
+		var play_speed: float = 1.0
+		if _attack_anim_timer > 0.0 and not _clip_attack.is_empty():
+			target_clip = _clip_attack
+			play_speed = 1.45
+		elif GameState.meditating and not _clip_sit.is_empty():
+			target_clip = _clip_sit
+		elif move_amount > 0.05 and not _clip_run.is_empty():
+			target_clip = _clip_run
+			play_speed = 1.55 if GameState.qinggong_active else 1.05
+		if not target_clip.is_empty() and target_clip != _last_clip:
+			_anim_player.play(target_clip, 0.14, play_speed)
+			_last_clip = target_clip
+
+	if bool(rig.get("is_custom", false)):
+		var body_node: Node3D = rig.get("body_root") as Node3D
+		var ws: Node3D = rig.get("weapon_socket") as Node3D
+		if body_node != null:
+			var bob: float = absf(sin(_anim_time * (13.0 if GameState.qinggong_active else 9.0))) * 0.06 * move_amount
+			body_node.position.y = bob + (0.015 * sin(_anim_time * 2.5) if move_amount < 0.05 else 0.0)
+			body_node.rotation.x = lerpf(
+				body_node.rotation.x, (0.20 if GameState.qinggong_active else 0.06) * move_amount, delta * 9.0
+			)
+		if ws != null:
+			if _attack_anim_timer > 0.0:
+				var t: float = 1.0 - (_attack_anim_timer / 0.42)
+				ws.rotation_degrees = Vector3(lerpf(-65.0, 95.0, t), lerpf(-40.0, 50.0, t), 26.0)
+			else:
+				ws.rotation_degrees = ws.rotation_degrees.lerp(
+					Vector3(42.0 + sin(_anim_time * 2.6) * 4.0, -14.0, 26.0), delta * 8.0
+				)
+		return
 
 
 func _on_class_changed(_cid: String) -> void:
