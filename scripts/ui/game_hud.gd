@@ -33,6 +33,10 @@ var _modal_layer: PanelContainer = null
 var _modal_title: Label = null
 var _modal_body: VBoxContainer = null
 var _current_modal_id: String = ""
+var _smith_tab: String = "enhance"
+var _smith_slot: String = "weapon"
+var _use_lucky_charm: bool = false
+var _use_guard_charm: bool = true
 
 
 func _ready() -> void:
@@ -58,6 +62,8 @@ func _ready() -> void:
 	GameState.job_changed.connect(func(_j: int) -> void: _refresh_hud())
 	GameState.faction_changed.connect(func(_f: String) -> void: _refresh_hud())
 	GameState.qigong_changed.connect(_refresh_hud)
+	InventorySystem.equipment_changed.connect(_refresh_hud)
+	InventorySystem.inventory_changed.connect(_refresh_hud)
 	GameState.target_changed.connect(func(_t: Node3D) -> void: _refresh_target())
 	GameState.log_added.connect(_append_log)
 	_refresh_hud()
@@ -178,7 +184,7 @@ func _build_minimap_and_quest(parent: Control) -> void:
 	vb.add_child(_quest_lbl)
 
 	var hint_lbl: Label = Label.new()
-	hint_lbl.text = "WASD/左键走 · Tab锁怪 · 右键转视角 · F交互 · C面板"
+	hint_lbl.text = "WASD/左键走 · Tab锁怪 · B背包 · K气功 · G拾取 · F交互 · C职业"
 	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_lbl.add_theme_font_size_override("font_size", 11)
 	hint_lbl.add_theme_color_override("font_color", Color(0.72, 0.86, 0.92))
@@ -245,10 +251,10 @@ func _build_modal_shell(parent: Control) -> void:
 	_modal_layer.anchor_right = 0.5
 	_modal_layer.anchor_top = 0.5
 	_modal_layer.anchor_bottom = 0.5
-	_modal_layer.offset_left = 105
-	_modal_layer.offset_right = 565
-	_modal_layer.offset_top = -205
-	_modal_layer.offset_bottom = 205
+	_modal_layer.offset_left = 75
+	_modal_layer.offset_right = 575
+	_modal_layer.offset_top = -235
+	_modal_layer.offset_bottom = 225
 	_modal_layer.add_theme_stylebox_override(
 		"panel", WuxiaTheme.make_panel_style(Color(0.08, 0.15, 0.21, 0.94), Color(0.95, 0.78, 0.34, 1.0), 3, 12)
 	)
@@ -276,7 +282,7 @@ func _build_modal_shell(parent: Control) -> void:
 	outer.add_child(scroll)
 	_modal_body = VBoxContainer.new()
 	_modal_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_modal_body.add_theme_constant_override("separation", 8)
+	_modal_body.add_theme_constant_override("separation", 7)
 	scroll.add_child(_modal_body)
 
 
@@ -309,9 +315,11 @@ func _refresh_hud() -> void:
 		GameState.hp, GameState.max_hp, GameState.mp, GameState.max_mp,
 		GameState.get_atk(), GameState.get_def(), GameState.get_unspent_qigong_points()
 	]
-	_loot_lbl.text = "银两 %d · 强化石 %d · %s +%d · %s" % [
-		GameState.silver, GameState.enhance_stones, str(c.get("weapon_name", "")),
-		GameState.enhance_level, GameState.get_faction_label()
+	var wp_info: Dictionary = InventorySystem.get_weapon_visual_info()
+	_loot_lbl.text = "银两 %d · 强化石 %d · %s +%d · %s · 背包 %d/%d" % [
+		GameState.silver, GameState.enhance_stones, str(wp_info.get("name", "")),
+		GameState.enhance_level, GameState.get_faction_label(),
+		InventorySystem.bag.size(), InventorySystem.MAX_BAG_SLOTS
 	]
 	if _quest_lbl != null:
 		_quest_lbl.text = GameState.get_quest_summary()
@@ -482,34 +490,283 @@ func open_qigong_modal() -> void:
 	_modal_body.add_child(reset_btn)
 
 
+func open_bag_modal() -> void:
+	if is_modal_open() and _current_modal_id == "bag":
+		close_modal()
+		return
+	var bonuses: Dictionary = InventorySystem.get_total_bonuses()
+	_reset_modal("bag", "背包 & 八槽装备（%d / %d）" % [InventorySystem.bag.size(), InventorySystem.MAX_BAG_SLOTS])
+	_add_modal_label(
+		"装备总加成：攻+%d  防+%d  血+%d  武功+%d%%  追伤+%d  回避+%d%%  全气功+%d" % [
+			int(bonuses.get("atk", 0)), int(bonuses.get("def", 0)), int(bonuses.get("hp", 0)),
+			int(round(float(bonuses.get("wugong_pct", 0.0)) * 100.0)), int(bonuses.get("chase_dmg", 0)),
+			int(round(float(bonuses.get("dodge_pct", 0.0)) * 100.0)), int(bonuses.get("qigong_all", 0))
+		],
+		Color(0.75, 0.96, 1.0)
+	)
+
+	var act_row: HBoxContainer = HBoxContainer.new()
+	_modal_body.add_child(act_row)
+	var b_best: Button = Button.new()
+	b_best.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_best.text = "一键穿戴最强"
+	b_best.pressed.connect(func() -> void:
+		InventorySystem.auto_equip_best()
+		JianghuAudio.play_ui_click()
+		_current_modal_id = ""
+		open_bag_modal()
+	)
+	act_row.add_child(b_best)
+
+	var b_save: Button = Button.new()
+	b_save.text = "保存存档"
+	b_save.pressed.connect(func() -> void:
+		InventorySystem.save_game()
+		JianghuAudio.play_ui_click()
+	)
+	act_row.add_child(b_save)
+
+	var b_load: Button = Button.new()
+	b_load.text = "读取存档"
+	b_load.pressed.connect(func() -> void:
+		if InventorySystem.load_game():
+			JianghuAudio.play_enhance_success()
+			_current_modal_id = ""
+			open_bag_modal()
+	)
+	act_row.add_child(b_load)
+
+	var demo_row: HBoxContainer = HBoxContainer.new()
+	_modal_body.add_child(demo_row)
+	var b_dr: Button = Button.new()
+	b_dr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_dr.text = "演武试装：Lv.50 正派神装"
+	b_dr.pressed.connect(func() -> void:
+		InventorySystem.grant_demo_set(50, "righteous")
+		JianghuAudio.play_level_up()
+		_current_modal_id = ""
+		open_bag_modal()
+	)
+	demo_row.add_child(b_dr)
+
+	var b_de: Button = Button.new()
+	b_de.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_de.text = "演武试装：Lv.50 邪派魔装"
+	b_de.pressed.connect(func() -> void:
+		InventorySystem.grant_demo_set(50, "evil")
+		JianghuAudio.play_level_up()
+		_current_modal_id = ""
+		open_bag_modal()
+	)
+	demo_row.add_child(b_de)
+
+	var auto_btn: Button = Button.new()
+	auto_btn.text = "自动喝药：气血≤%d%% / 内力≤%d%%（点击切换阈值）" % [
+		InventorySystem.auto_hp_pct, InventorySystem.auto_mp_pct
+	]
+	auto_btn.pressed.connect(func() -> void:
+		InventorySystem.auto_hp_pct = 65 if InventorySystem.auto_hp_pct == 45 else (
+			0 if InventorySystem.auto_hp_pct == 65 else 45
+		)
+		InventorySystem.auto_mp_pct = 50 if InventorySystem.auto_mp_pct == 30 else (
+			0 if InventorySystem.auto_mp_pct == 50 else 30
+		)
+		_current_modal_id = ""
+		open_bag_modal()
+	)
+	_modal_body.add_child(auto_btn)
+
+	_add_modal_label("— 当前穿戴（八大装备部位）—", Color(1.0, 0.88, 0.45))
+	for sm: Dictionary in InventorySystem.slots_meta:
+		var sid: String = str(sm.get("id", ""))
+		var sname: String = str(sm.get("name", sid))
+		var item: Dictionary = InventorySystem.equipped.get(sid, {}) as Dictionary
+		var row: HBoxContainer = HBoxContainer.new()
+		_modal_body.add_child(row)
+		var lbl: Label = Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.add_theme_font_size_override("font_size", 12)
+		if item.is_empty():
+			lbl.text = "[%s] （空）" % sname
+			lbl.add_theme_color_override("font_color", Color(0.62, 0.66, 0.72))
+		else:
+			lbl.text = "[%s] %s（攻%d 防%d 血%d）" % [
+				sname, InventorySystem.get_item_display_name(item),
+				int(item.get("atk", 0)), int(item.get("def", 0)), int(item.get("hp", 0))
+			]
+			lbl.add_theme_color_override(
+				"font_color", Color.from_string(InventorySystem.get_rarity_color(str(item.get("rarity", "common"))), Color.WHITE)
+			)
+		row.add_child(lbl)
+		if not item.is_empty():
+			var ub: Button = Button.new()
+			ub.text = "卸下"
+			var target_slot: String = sid
+			ub.pressed.connect(func() -> void:
+				InventorySystem.unequip_slot(target_slot)
+				_current_modal_id = ""
+				open_bag_modal()
+			)
+			row.add_child(ub)
+
+	_add_modal_label(
+		"— 宝石与符箓：幸运符×%d · 守护符×%d · 强化石×%d —" % [
+			InventorySystem.get_stone_count("lucky_charm"),
+			InventorySystem.get_stone_count("guard_charm"),
+			GameState.enhance_stones
+		],
+		Color(0.68, 0.94, 1.0)
+	)
+	var st_summary: PackedStringArray = []
+	for sk: Variant in InventorySystem.stones_catalog.keys():
+		var sid_k: String = str(sk)
+		if sid_k in ["lucky_charm", "guard_charm"]:
+			continue
+		var cnt: int = InventorySystem.get_stone_count(sid_k)
+		if cnt > 0:
+			var sinfo: Dictionary = InventorySystem.get_stone_info(sid_k)
+			st_summary.append("%s×%d" % [str(sinfo.get("name", sid_k)), cnt])
+	var stone_txt: String = "  ".join(st_summary) if not st_summary.is_empty() else "无（刷怪或找韦大宝购买）"
+	_add_modal_label("合成石：" + stone_txt, Color(0.86, 0.94, 0.92))
+
+	_add_modal_label("— 背包物品（%d 件）—" % InventorySystem.bag.size(), Color(1.0, 0.88, 0.45))
+	if InventorySystem.bag.is_empty():
+		_add_modal_label("背包空空如也，去南门/关外刷怪打宝吧（掉落光柱按 G 拾取）！", Color(0.76, 0.82, 0.86))
+	for item: Dictionary in InventorySystem.bag:
+		var uid: int = int(item.get("uid", -1))
+		var chk: Dictionary = InventorySystem.can_equip(item)
+		var ok_eq: bool = bool(chk.get("ok", false))
+		var row: HBoxContainer = HBoxContainer.new()
+		_modal_body.add_child(row)
+		var lbl: Label = Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.add_theme_font_size_override("font_size", 12)
+		var req_note: String = "" if ok_eq else " [%s]" % str(chk.get("reason", ""))
+		lbl.text = "%s (Lv.%d · 攻%d 防%d 血%d)%s" % [
+			InventorySystem.get_item_display_name(item), int(item.get("level_req", 1)),
+			int(item.get("atk", 0)), int(item.get("def", 0)), int(item.get("hp", 0)), req_note
+		]
+		lbl.add_theme_color_override(
+			"font_color", Color.from_string(InventorySystem.get_rarity_color(str(item.get("rarity", "common"))), Color.WHITE)
+		)
+		row.add_child(lbl)
+
+		var eb: Button = Button.new()
+		eb.text = "穿戴"
+		eb.disabled = not ok_eq
+		eb.pressed.connect(func() -> void:
+			if bool(InventorySystem.equip_item(uid).get("ok", false)):
+				JianghuAudio.play_ui_click()
+				_current_modal_id = ""
+				open_bag_modal()
+		)
+		row.add_child(eb)
+
+		var sb: Button = Button.new()
+		sb.text = "卖(%d)" % int(item.get("sell_price", 50))
+		sb.pressed.connect(func() -> void:
+			InventorySystem.sell_item(uid)
+			JianghuAudio.play_ui_click()
+			_current_modal_id = ""
+			open_bag_modal()
+		)
+		row.add_child(sb)
+
+
 func _open_smith_modal() -> void:
-	var c: Dictionary = GameState.get_class_data()
-	var cur_info: Dictionary = GameState.get_enhance_info(GameState.enhance_level)
-	var next_info: Dictionary = GameState.get_enhance_info(mini(10, GameState.enhance_level + 1))
-	_reset_modal("daojianxiao", "刀剑笑 · 神兵强化铺")
-	_add_modal_label("“哈哈！想让兵器发光？给我强化石和银两，包你打出 +6 寒青流光、+8 鎏金紫芒、+10 炽焰龙纹！”", Color(1.0, 0.86, 0.56))
-	_add_modal_label("当前兵器：%s +%d（%s）\n当前强化石：%d 颗 · 银两：%d" % [
-		str(c.get("weapon_name", "")), GameState.enhance_level, str(cur_info.get("label", "")),
-		GameState.enhance_stones, GameState.silver
-	])
-	if GameState.enhance_level < 10:
-		_add_modal_label("下一阶 +%d 消耗：%d 颗强化石 / %d 银两（成功率 %d%%，保底不碎）" % [
-			GameState.enhance_level + 1, int(next_info.get("stone_cost", 1)),
-			int(next_info.get("gold_cost", 100)), int(float(next_info.get("rate", 0.8)) * 100.0)
-		], Color(0.65, 0.94, 1.0))
+	_reset_modal("daojianxiao", "刀剑笑 · 神兵强化 & 四孔合成铺")
+	var tab_row: HBoxContainer = HBoxContainer.new()
+	_modal_body.add_child(tab_row)
+	var t_enh: Button = Button.new()
+	t_enh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t_enh.text = "【★ 装备强化 +0~+10】" if _smith_tab == "enhance" else "装备强化 +0~+10"
+	t_enh.pressed.connect(func() -> void:
+		_smith_tab = "enhance"
+		_open_smith_modal()
+	)
+	tab_row.add_child(t_enh)
+
+	var t_syn: Button = Button.new()
+	t_syn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t_syn.text = "【★ 四孔石头合成 合1~合4】" if _smith_tab == "synth" else "四孔石头合成 合1~合4"
+	t_syn.pressed.connect(func() -> void:
+		_smith_tab = "synth"
+		_open_smith_modal()
+	)
+	tab_row.add_child(t_syn)
+
+	var charm_row: HBoxContainer = HBoxContainer.new()
+	_modal_body.add_child(charm_row)
+	var b_luck: Button = Button.new()
+	b_luck.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_luck.text = "%s幸运符+10%%（余%d）" % ["☑ " if _use_lucky_charm else "☐ ", InventorySystem.get_stone_count("lucky_charm")]
+	b_luck.pressed.connect(func() -> void:
+		_use_lucky_charm = not _use_lucky_charm
+		_open_smith_modal()
+	)
+	charm_row.add_child(b_luck)
+
+	var b_grd: Button = Button.new()
+	b_grd.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_grd.text = "%s守护符保底（余%d）" % ["☑ " if _use_guard_charm else "☐ ", InventorySystem.get_stone_count("guard_charm")]
+	b_grd.pressed.connect(func() -> void:
+		_use_guard_charm = not _use_guard_charm
+		_open_smith_modal()
+	)
+	charm_row.add_child(b_grd)
+
+	if _smith_tab == "synth":
+		_build_smith_synth_tab()
+	else:
+		_build_smith_enhance_tab()
+
+
+func _build_smith_enhance_tab() -> void:
+	var slot_row: HBoxContainer = HBoxContainer.new()
+	_modal_body.add_child(slot_row)
+	for pair: Array in [["weapon", "强化兵器"], ["armor", "强化战甲"]]:
+		var b: Button = Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var sk: String = str(pair[0])
+		b.text = ("★ " if _smith_slot == sk else "") + str(pair[1])
+		b.pressed.connect(func() -> void:
+			_smith_slot = sk
+			_open_smith_modal()
+		)
+		slot_row.add_child(b)
+
+	if _smith_slot != "weapon" and _smith_slot != "armor":
+		_smith_slot = "weapon"
+	var item: Dictionary = InventorySystem.equipped.get(_smith_slot, {}) as Dictionary
+	var cur_enh: int = int(item.get("enhance", 0))
+	var next_info: Dictionary = GameState.get_enhance_info(mini(10, cur_enh + 1))
+	_add_modal_label(
+		"目标装备：%s\n强化石：%d 颗 · 银两：%d" % [
+			InventorySystem.get_item_display_name(item), GameState.enhance_stones, GameState.silver
+		],
+		Color(1.0, 0.90, 0.56)
+	)
+	if cur_enh < 10 and not item.is_empty():
+		var rate_pct: int = mini(98, int(float(next_info.get("rate", 0.8)) * 100.0) + (10 if _use_lucky_charm else 0))
+		_add_modal_label(
+			"强化至 +%d 消耗：%d 强化石 / %d 银两 · 成功率 %d%%" % [
+				cur_enh + 1, int(next_info.get("stone_cost", 1)), int(next_info.get("gold_cost", 100)), rate_pct
+			],
+			Color(0.65, 0.94, 1.0)
+		)
 
 	var enh_btn: Button = Button.new()
-	enh_btn.text = "强化兵器（+%d → +%d）" % [GameState.enhance_level, mini(10, GameState.enhance_level + 1)]
-	enh_btn.disabled = GameState.enhance_level >= 10
+	enh_btn.text = "立即强化（+%d → +%d）" % [cur_enh, mini(10, cur_enh + 1)]
+	enh_btn.disabled = item.is_empty() or cur_enh >= 10
 	enh_btn.pressed.connect(func() -> void:
-		var res: Dictionary = GameState.try_enhance_weapon()
+		var res: Dictionary = InventorySystem.enhance_slot(_smith_slot, _use_lucky_charm, _use_guard_charm)
 		if bool(res.get("ok", false)):
-			var ok_flag: bool = bool(res.get("success", false))
-			if ok_flag:
+			if bool(res.get("success", false)):
 				JianghuAudio.play_enhance_success()
 			else:
 				JianghuAudio.play_enhance_fail()
-			quick_enhance_requested.emit(GameState.enhance_level)
+			if _smith_slot == "weapon":
+				quick_enhance_requested.emit(GameState.enhance_level)
 		_open_smith_modal()
 	)
 	_modal_body.add_child(enh_btn)
@@ -529,6 +786,59 @@ func _open_smith_modal() -> void:
 			_open_smith_modal()
 		)
 		row.add_child(b)
+
+
+func _build_smith_synth_tab() -> void:
+	var slot_row: HBoxContainer = HBoxContainer.new()
+	_modal_body.add_child(slot_row)
+	for pair: Array in [["weapon", "兵器"], ["armor", "战甲"], ["bracer_l", "左护手"], ["boots", "战靴"]]:
+		var b: Button = Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var sk: String = str(pair[0])
+		b.text = ("★" if _smith_slot == sk else "") + str(pair[1])
+		b.pressed.connect(func() -> void:
+			_smith_slot = sk
+			_open_smith_modal()
+		)
+		slot_row.add_child(b)
+
+	var item: Dictionary = InventorySystem.equipped.get(_smith_slot, {}) as Dictionary
+	var socks: Array = item.get("sockets", []) as Array
+	var rate_idx: int = clampi(socks.size(), 0, InventorySystem.SYNTH_RATES.size() - 1)
+	var rate_pct: int = mini(98, int(InventorySystem.SYNTH_RATES[rate_idx] * 100.0) + (10 if _use_lucky_charm else 0))
+	_add_modal_label(
+		"合成目标：%s（当前 %d / 4 孔 · 下次成功率 %d%% · 费 %d 银两）" % [
+			InventorySystem.get_item_display_name(item), socks.size(), rate_pct, 120 * (socks.size() + 1)
+		],
+		Color(0.75, 0.96, 1.0)
+	)
+	var sock_lines: PackedStringArray = []
+	for i: int in range(4):
+		if i < socks.size() and socks[i] is Dictionary:
+			sock_lines.append("孔%d: %s" % [i + 1, str((socks[i] as Dictionary).get("name", ""))])
+		else:
+			sock_lines.append("孔%d: （空槽）" % (i + 1))
+	_add_modal_label(" | ".join(sock_lines), Color(1.0, 0.88, 0.48))
+
+	var need_kind: String = "diamond" if _smith_slot == "weapon" else "jade"
+	for sid: Variant in InventorySystem.stones_catalog.keys():
+		var st: Dictionary = InventorySystem.stones_catalog[sid] as Dictionary
+		if str(st.get("kind", "")) != need_kind:
+			continue
+		var sid_str: String = str(sid)
+		var cnt: int = InventorySystem.get_stone_count(sid_str)
+		var b: Button = Button.new()
+		b.text = "合成 %s（库存 %d）" % [str(st.get("name", sid_str)), cnt]
+		b.disabled = item.is_empty() or socks.size() >= 4 or cnt <= 0
+		b.pressed.connect(func() -> void:
+			var res: Dictionary = InventorySystem.synthesize_stone(_smith_slot, sid_str, _use_lucky_charm)
+			if bool(res.get("success", false)):
+				JianghuAudio.play_enhance_success()
+			else:
+				JianghuAudio.play_enhance_fail()
+			_open_smith_modal()
+		)
+		_modal_body.add_child(b)
 
 
 func _open_master_modal() -> void:
@@ -652,8 +962,8 @@ func _open_inn_modal() -> void:
 
 
 func _open_shop_modal() -> void:
-	_reset_modal("weidabao", "韦大宝 · 门派披风与强化石")
-	_add_modal_label("“行走江湖怎能少了一件拉风的门派披风？青锋、白狐、烈焰金龙随你换着穿！”", Color(0.75, 1.0, 0.85))
+	_reset_modal("weidabao", "韦大宝 · 门派披风与合成百宝阁")
+	_add_modal_label("“披风、强化石、金刚石、寒玉石、幸运符、守护符一应俱全！（银两：%d）”" % GameState.silver, Color(0.75, 1.0, 0.85))
 	for i: int in range(GameState.cloaks_data.size()):
 		var cl: Dictionary = GameState.cloaks_data[i]
 		var b: Button = Button.new()
@@ -674,13 +984,38 @@ func _open_shop_modal() -> void:
 			GameState.enhance_stones += 3
 			GameState.stats_changed.emit()
 			GameState.add_log("购入 强化石 ×3。", "#ffe066")
+			_open_shop_modal()
 	)
 	_modal_body.add_child(buy_stone)
+
+	_add_modal_label("— 合成宝石与符箓商店 —", Color(1.0, 0.88, 0.45))
+	var shop_stones: Array[String] = [
+		"diamond_atk", "diamond_wugong", "diamond_qigong",
+		"jade_def", "jade_hp", "lucky_charm", "guard_charm",
+	]
+	for sid: String in shop_stones:
+		var sid_str: String = sid
+		var st: Dictionary = InventorySystem.get_stone_info(sid_str)
+		if st.is_empty():
+			continue
+		var price: int = int(st.get("price", 200))
+		var sb: Button = Button.new()
+		var cnt_st: int = InventorySystem.get_stone_count(sid_str)
+		sb.text = "购买 %s（%d 银两 · 库存 %d）" % [str(st.get("name", "")), price, cnt_st]
+		sb.pressed.connect(func() -> void:
+			if GameState.silver >= price:
+				GameState.silver -= price
+				InventorySystem.add_stone(sid_str, 1)
+				GameState.stats_changed.emit()
+				GameState.add_log("购入【%s】×1。" % str(st.get("name", "")), "#7ef2ff")
+				_open_shop_modal()
+		)
+		_modal_body.add_child(sb)
 
 
 func open_character_modal() -> void:
 	_reset_modal("character", "角色 · 职业切换 & 热替换槽位")
-	_add_modal_label("— 一键体验经典五职业（兵器与 3 个招牌武功同步切换）—", Color(1.0, 0.88, 0.45))
+	_add_modal_label("— 一键体验经典五职业（兵器、气功、武功同步切换）—", Color(1.0, 0.88, 0.45))
 	var row: HBoxContainer = HBoxContainer.new()
 	_modal_body.add_child(row)
 	for c: Dictionary in GameState.classes_data:

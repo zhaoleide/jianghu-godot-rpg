@@ -1,0 +1,118 @@
+{
+  "slots": [
+    {"id": "weapon", "name": "兵器", "stone_type": "diamond"},
+    {"id": "armor", "name": "战甲", "stone_type": "jade"},
+    {"id": "bracer_l", "name": "左护手", "stone_type": "jade"},
+    {"id": "bracer_r", "name": "右护手", "stone_type": "jade"},
+    {"id": "boots", "name": "战靴", "stone_type": "jade"},
+    {"id": "necklace", "name": "项链", "stone_type": "none"},
+    {"id": "earring", "name": "耳环", "stone_type": "none"},
+    {"id": "ring", "name": "戒指", "stone_type": "none"}
+  ],
+  "stones": [
+    {"id": "diamond_atk", "name": "金刚石（攻+16）", "kind": "diamond", "stat": "atk", "value": 16, "price": 180, "color": "#ff9e5e"},
+    {"id": "diamond_wugong", "name": "金刚石（武功+18%）", "kind": "diamond", "stat": "wugong_pct", "value": 0.18, "price": 260, "color": "#ff6e88"},
+    {"id": "diamond_chase", "name": "金刚石（追伤+32）", "kind": "diamond", "stat": "chase_dmg", "value": 32, "price": 220, "color": "#ffd55e"},
+    {"id": "diamond_qigong", "name": "金刚石（全气功+1）", "kind": "diamond", "stat": "qigong_all", "value": 1, "price": 420, "color": "#d580ff"},
+    {"id": "jade_def", "name": "寒玉石（防+10）", "kind": "jade", "stat": "def", "value": 10, "price": 160, "color": "#6ee8ff"},
+    {"id": "jade_hp", "name": "寒玉石（生命+95）", "kind": "jade", "stat": "hp", "value": 95, "price": 160, "color": "#7dff9e"},
+    {"id": "jade_dodge", "name": "寒玉石（回避+4%）", "kind": "jade", "stat": "dodge_pct", "value": 0.04, "price": 210, "color": "#94d4ff"},
+    {"id": "jade_wudef", "name": "寒玉石（武防+8%）", "kind": "jade", "stat": "wudef_pct", "value": 0.08, "price": 240, "color": "#82a8ff"},
+    {"id": "lucky_charm", "name": "幸运符（+10%成功率）", "kind": "charm", "stat": "luck", "value": 0.10, "price": 250, "color": "#ffe866"},
+    {"id": "guard_charm", "name": "守护符（高强保底）", "kind": "charm", "stat": "guard", "value": 1, "price": 380, "color": "#75f0ff"}
+  ],
+  "templates": [
+    {"id": "wp_blade_1", "slot": "weapon", "name": "铁背大刀", "class_req": "blade", "level_req": 1, "job_req": 0, "faction_req": "any", "rarity": "common", "atk": 18, "def": 2, "hp": 20, "mp": 0, "sell_price": 80, "tint": "#c8d0d8"},
+    {"id": "wp_sword_1", "slot": "weapon", "name": "青钢长剑", "class_req": "sword", "level_req": 1, "job_req": 0, "faction_req": "any", "rarity": "common", "atk": 20, "def": 0, "hp": 10, "mp": 10, "sell_price": 80, "tint": "#cfe6f5"},
+    {"id": "wp_spear_1", "slot": "weapon", "name": "红缨铁枪", "class_req": "spear", "level_req": 1, "job_req": 0, "faction_req": "any", "rarity": "common", "atk": 22, "def": 0, "hp": 15, "mp": 0, "sell_price": 80, "tint": "#d8c4b0"},
+    {"id": "wp_bow_1", "slot": "weapon", "name": "猎木短弓", "class_req": "bow", "level_req": 1, "job_req": 0, "faction_req": "any", "rarity": "common", "atk": 21, "def": 0, "hp": 0, "mp": 15, "sell_price": 80, "tint": "#c9a87a"},
+    {"id": "wp_doctor_1", "slot": "weapon", "name": "桃木灵杖", "class_req": "doctor", "level_req": 1, "job_req": 0, "faction_req": "any", "rarity": "common", "atk": 19, "def": 0, "hp": 10, "mp": 35, "sell_price": 80, "tint": "#a8e6cf"},
+
+    {"id": "wp_blade_10", "slot": "weapon", "name": "雁翎斩刀", "class_req": "blade", "level_req": 10, "job_req": 1, "faction_req": "any", "rarity": "rare", "atk": 46, "def": 6, "hp": 60, "mp": 0, "sell_price": 260, "tint": "#e8c47a"},
+    {"id": "wp_sword_10", "slot": "weapon", "name": "寒霜青锋剑", "class_req": "sword", "level_req": 10, "job_req": 1, "faction_req": "any", "rarity": "rare", "atk": 50, "def": 2, "hp": 30, "mp": 25, "sell_price": 260, "tint": "#7ae8ff"},
+    {"id": "wp_spear_10", "slot": "weapon", "name": "梅花盘龙枪", "class_req": "spear", "level_req": 10, "job_req": 1, "faction_req": "any", "rarity": "rare", "atk": 54, "def": 2, "hp": 40, "mp": 10, "sell_price": 260, "tint": "#ffd27a"},
+    {"id": "wp_bow_10", "slot": "weapon", "name": "白羽穿云弓", "class_req": "bow", "level_req": 10, "job_req": 1, "faction_req": "any", "rarity": "rare", "atk": 52, "def": 0, "hp": 20, "mp": 30, "sell_price": 260, "tint": "#a4f0ff"},
+    {"id": "wp_doctor_10", "slot": "weapon", "name": "灵玉仙杖", "class_req": "doctor", "level_req": 10, "job_req": 1, "faction_req": "any", "rarity": "rare", "atk": 48, "def": 2, "hp": 30, "mp": 80, "sell_price": 260, "tint": "#6effc8"},
+
+    {"id": "wp_blade_20", "slot": "weapon", "name": "玄铁重刀", "class_req": "blade", "level_req": 20, "job_req": 1, "faction_req": "any", "rarity": "rare", "atk": 82, "def": 10, "hp": 110, "mp": 0, "sell_price": 520, "tint": "#ff9e55"},
+    {"id": "wp_sword_20", "slot": "weapon", "name": "寒月清风剑", "class_req": "sword", "level_req": 20, "job_req": 1, "faction_req": "any", "rarity": "rare", "atk": 88, "def": 4, "hp": 60, "mp": 45, "sell_price": 520, "tint": "#68d8ff"},
+    {"id": "wp_spear_20", "slot": "weapon", "name": "虎头湛金枪", "class_req": "spear", "level_req": 20, "job_req": 1, "faction_req": "any", "rarity": "rare", "atk": 96, "def": 4, "hp": 70, "mp": 25, "sell_price": 520, "tint": "#ffbe44"},
+    {"id": "wp_bow_20", "slot": "weapon", "name": "雕花神臂弓", "class_req": "bow", "level_req": 20, "job_req": 1, "faction_req": "any", "rarity": "rare", "atk": 92, "def": 2, "hp": 45, "mp": 55, "sell_price": 520, "tint": "#72e8d8"},
+    {"id": "wp_doctor_20", "slot": "weapon", "name": "紫云太极杖", "class_req": "doctor", "level_req": 20, "job_req": 1, "faction_req": "any", "rarity": "rare", "atk": 85, "def": 5, "hp": 60, "mp": 135, "sell_price": 520, "tint": "#9effc8"},
+
+    {"id": "wp_blade_35_r", "slot": "weapon", "name": "渤海刀（正）", "class_req": "blade", "level_req": 35, "job_req": 2, "faction_req": "righteous", "rarity": "epic", "atk": 148, "def": 18, "hp": 200, "mp": 20, "sell_price": 1200, "tint": "#58e8ff"},
+    {"id": "wp_sword_35_r", "slot": "weapon", "name": "龙泉剑（正）", "class_req": "sword", "level_req": 35, "job_req": 2, "faction_req": "righteous", "rarity": "epic", "atk": 158, "def": 8, "hp": 120, "mp": 70, "sell_price": 1200, "tint": "#80f5ff"},
+    {"id": "wp_spear_35_r", "slot": "weapon", "name": "益宣枪（正）", "class_req": "spear", "level_req": 35, "job_req": 2, "faction_req": "righteous", "rarity": "epic", "atk": 172, "def": 8, "hp": 140, "mp": 40, "sell_price": 1200, "tint": "#ffe066"},
+    {"id": "wp_bow_35_r", "slot": "weapon", "name": "破魔弓（正）", "class_req": "bow", "level_req": 35, "job_req": 2, "faction_req": "righteous", "rarity": "epic", "atk": 164, "def": 5, "hp": 95, "mp": 80, "sell_price": 1200, "tint": "#94ffff"},
+    {"id": "wp_doctor_35_r", "slot": "weapon", "name": "龙骨杖（正）", "class_req": "doctor", "level_req": 35, "job_req": 2, "faction_req": "righteous", "rarity": "epic", "atk": 152, "def": 10, "hp": 130, "mp": 220, "sell_price": 1200, "tint": "#7dffcf"},
+
+    {"id": "wp_blade_35_e", "slot": "weapon", "name": "屠龙刀（邪）", "class_req": "blade", "level_req": 35, "job_req": 2, "faction_req": "evil", "rarity": "epic", "atk": 156, "def": 14, "hp": 180, "mp": 20, "sell_price": 1200, "tint": "#ff3858"},
+    {"id": "wp_sword_35_e", "slot": "weapon", "name": "血魔剑（邪）", "class_req": "sword", "level_req": 35, "job_req": 2, "faction_req": "evil", "rarity": "epic", "atk": 166, "def": 6, "hp": 110, "mp": 70, "sell_price": 1200, "tint": "#e8346c"},
+    {"id": "wp_spear_35_e", "slot": "weapon", "name": "魔血枪（邪）", "class_req": "spear", "level_req": 35, "job_req": 2, "faction_req": "evil", "rarity": "epic", "atk": 180, "def": 6, "hp": 130, "mp": 40, "sell_price": 1200, "tint": "#d92b48"},
+    {"id": "wp_bow_35_e", "slot": "weapon", "name": "嗜血弓（邪）", "class_req": "bow", "level_req": 35, "job_req": 2, "faction_req": "evil", "rarity": "epic", "atk": 170, "def": 4, "hp": 90, "mp": 80, "sell_price": 1200, "tint": "#c838ff"},
+    {"id": "wp_doctor_35_e", "slot": "weapon", "name": "鬼王杖（邪）", "class_req": "doctor", "level_req": 35, "job_req": 2, "faction_req": "evil", "rarity": "epic", "atk": 160, "def": 8, "hp": 120, "mp": 210, "sell_price": 1200, "tint": "#b24cff"},
+
+    {"id": "wp_blade_50_r", "slot": "weapon", "name": "深渊正刀（正）", "class_req": "blade", "level_req": 50, "job_req": 2, "faction_req": "righteous", "rarity": "legendary", "atk": 238, "def": 28, "hp": 320, "mp": 40, "sell_price": 2800, "tint": "#62f4ff"},
+    {"id": "wp_sword_50_r", "slot": "weapon", "name": "青魄神剑（正）", "class_req": "sword", "level_req": 50, "job_req": 2, "faction_req": "righteous", "rarity": "legendary", "atk": 252, "def": 14, "hp": 200, "mp": 110, "sell_price": 2800, "tint": "#9efcff"},
+    {"id": "wp_spear_50_r", "slot": "weapon", "name": "天玄神枪（正）", "class_req": "spear", "level_req": 50, "job_req": 2, "faction_req": "righteous", "rarity": "legendary", "atk": 274, "def": 14, "hp": 230, "mp": 70, "sell_price": 2800, "tint": "#ffe875"},
+    {"id": "wp_bow_50_r", "slot": "weapon", "name": "天羽圣弓（正）", "class_req": "bow", "level_req": 50, "job_req": 2, "faction_req": "righteous", "rarity": "legendary", "atk": 262, "def": 10, "hp": 160, "mp": 120, "sell_price": 2800, "tint": "#b0ffff"},
+    {"id": "wp_doctor_50_r", "slot": "weapon", "name": "紫霄天杖（正）", "class_req": "doctor", "level_req": 50, "job_req": 2, "faction_req": "righteous", "rarity": "legendary", "atk": 244, "def": 16, "hp": 210, "mp": 340, "sell_price": 2800, "tint": "#84ffd8"},
+
+    {"id": "wp_blade_50_e", "slot": "weapon", "name": "血河魔刀（邪）", "class_req": "blade", "level_req": 50, "job_req": 2, "faction_req": "evil", "rarity": "legendary", "atk": 250, "def": 22, "hp": 290, "mp": 40, "sell_price": 2800, "tint": "#ff2244"},
+    {"id": "wp_sword_50_e", "slot": "weapon", "name": "灭魂魔剑（邪）", "class_req": "sword", "level_req": 50, "job_req": 2, "faction_req": "evil", "rarity": "legendary", "atk": 264, "def": 12, "hp": 180, "mp": 110, "sell_price": 2800, "tint": "#ff2a78"},
+    {"id": "wp_spear_50_e", "slot": "weapon", "name": "噬魂魔枪（邪）", "class_req": "spear", "level_req": 50, "job_req": 2, "faction_req": "evil", "rarity": "legendary", "atk": 286, "def": 12, "hp": 210, "mp": 70, "sell_price": 2800, "tint": "#f01e4a"},
+    {"id": "wp_bow_50_e", "slot": "weapon", "name": "血魔重弓（邪）", "class_req": "bow", "level_req": 50, "job_req": 2, "faction_req": "evil", "rarity": "legendary", "atk": 274, "def": 8, "hp": 150, "mp": 120, "sell_price": 2800, "tint": "#cc2aff"},
+    {"id": "wp_doctor_50_e", "slot": "weapon", "name": "冥火魔杖（邪）", "class_req": "doctor", "level_req": 50, "job_req": 2, "faction_req": "evil", "rarity": "legendary", "atk": 256, "def": 14, "hp": 190, "mp": 320, "sell_price": 2800, "tint": "#a838ff"},
+
+    {"id": "wp_blade_60_r", "slot": "weapon", "name": "斩龙圣刀（正·三转）", "class_req": "blade", "level_req": 60, "job_req": 2, "faction_req": "righteous", "rarity": "legendary", "atk": 345, "def": 40, "hp": 460, "mp": 60, "sell_price": 5200, "tint": "#ffd94a"},
+    {"id": "wp_sword_60_r", "slot": "weapon", "name": "轩辕神剑（正·三转）", "class_req": "sword", "level_req": 60, "job_req": 2, "faction_req": "righteous", "rarity": "legendary", "atk": 365, "def": 20, "hp": 310, "mp": 160, "sell_price": 5200, "tint": "#ffec80"},
+    {"id": "wp_spear_60_r", "slot": "weapon", "name": "霸王龙胆枪（正·三转）", "class_req": "spear", "level_req": 60, "job_req": 2, "faction_req": "righteous", "rarity": "legendary", "atk": 395, "def": 20, "hp": 350, "mp": 100, "sell_price": 5200, "tint": "#fff088"},
+    {"id": "wp_bow_60_r", "slot": "weapon", "name": "落日神弓（正·三转）", "class_req": "bow", "level_req": 60, "job_req": 2, "faction_req": "righteous", "rarity": "legendary", "atk": 378, "def": 16, "hp": 260, "mp": 170, "sell_price": 5200, "tint": "#ffe066"},
+    {"id": "wp_doctor_60_r", "slot": "weapon", "name": "昆仑仙杖（正·三转）", "class_req": "doctor", "level_req": 60, "job_req": 2, "faction_req": "righteous", "rarity": "legendary", "atk": 355, "def": 24, "hp": 330, "mp": 480, "sell_price": 5200, "tint": "#9effd8"},
+
+    {"id": "wp_blade_60_e", "slot": "weapon", "name": "饮血修罗刀（邪·三转）", "class_req": "blade", "level_req": 60, "job_req": 2, "faction_req": "evil", "rarity": "legendary", "atk": 362, "def": 32, "hp": 420, "mp": 60, "sell_price": 5200, "tint": "#ff1438"},
+    {"id": "wp_sword_60_e", "slot": "weapon", "name": "诛仙邪剑（邪·三转）", "class_req": "sword", "level_req": 60, "job_req": 2, "faction_req": "evil", "rarity": "legendary", "atk": 382, "def": 18, "hp": 280, "mp": 160, "sell_price": 5200, "tint": "#ff1c68"},
+    {"id": "wp_spear_60_e", "slot": "weapon", "name": "幽冥魔神枪（邪·三转）", "class_req": "spear", "level_req": 60, "job_req": 2, "faction_req": "evil", "rarity": "legendary", "atk": 412, "def": 18, "hp": 320, "mp": 100, "sell_price": 5200, "tint": "#d4143c"},
+    {"id": "wp_bow_60_e", "slot": "weapon", "name": "灭世血弓（邪·三转）", "class_req": "bow", "level_req": 60, "job_req": 2, "faction_req": "evil", "rarity": "legendary", "atk": 394, "def": 14, "hp": 240, "mp": 170, "sell_price": 5200, "tint": "#b81cff"},
+    {"id": "wp_doctor_60_e", "slot": "weapon", "name": "业火鬼皇杖（邪·三转）", "class_req": "doctor", "level_req": 60, "job_req": 2, "faction_req": "evil", "rarity": "legendary", "atk": 370, "def": 20, "hp": 300, "mp": 460, "sell_price": 5200, "tint": "#9e24ff"},
+
+    {"id": "arm_1", "slot": "armor", "name": "粗布武士服", "class_req": "any", "level_req": 1, "job_req": 0, "faction_req": "any", "rarity": "common", "atk": 0, "def": 12, "hp": 60, "mp": 20, "sell_price": 70, "visual_primary": "#386894", "visual_trim": "#d8be7c", "visual_accent": "#9e3c3c"},
+    {"id": "arm_10", "slot": "armor", "name": "青云丝甲（一转）", "class_req": "any", "level_req": 10, "job_req": 1, "faction_req": "any", "rarity": "rare", "atk": 4, "def": 28, "hp": 150, "mp": 45, "sell_price": 240, "visual_primary": "#1f68a8", "visual_trim": "#e8d278", "visual_accent": "#40b8e8"},
+    {"id": "arm_20", "slot": "armor", "name": "鎏金玄铁甲", "class_req": "any", "level_req": 20, "job_req": 1, "faction_req": "any", "rarity": "rare", "atk": 8, "def": 48, "hp": 260, "mp": 75, "sell_price": 480, "visual_primary": "#1b365d", "visual_trim": "#f5c84c", "visual_accent": "#d94b38"},
+    {"id": "arm_35_r", "slot": "armor", "name": "碧玉仙袍（正派二转）", "class_req": "any", "level_req": 35, "job_req": 2, "faction_req": "righteous", "rarity": "epic", "atk": 16, "def": 82, "hp": 460, "mp": 140, "sell_price": 1100, "visual_primary": "#1888b8", "visual_trim": "#ffe275", "visual_accent": "#e8fbff"},
+    {"id": "arm_35_e", "slot": "armor", "name": "暗狱血甲（邪派二转）", "class_req": "any", "level_req": 35, "job_req": 2, "faction_req": "evil", "rarity": "epic", "atk": 22, "def": 76, "hp": 440, "mp": 120, "sell_price": 1100, "visual_primary": "#261224", "visual_trim": "#d62848", "visual_accent": "#8e24aa"},
+    {"id": "arm_50_r", "slot": "armor", "name": "紫霄龙鳞甲（正·4阶）", "class_req": "any", "level_req": 50, "job_req": 2, "faction_req": "righteous", "rarity": "legendary", "atk": 28, "def": 126, "hp": 740, "mp": 220, "sell_price": 2600, "visual_primary": "#1468c8", "visual_trim": "#ffdf55", "visual_accent": "#6cf5ff"},
+    {"id": "arm_50_e", "slot": "armor", "name": "血煞修罗甲（邪·4阶）", "class_req": "any", "level_req": 50, "job_req": 2, "faction_req": "evil", "rarity": "legendary", "atk": 38, "def": 116, "hp": 700, "mp": 190, "sell_price": 2600, "visual_primary": "#4a0c1c", "visual_trim": "#ff4258", "visual_accent": "#b026ff"},
+    {"id": "arm_60_r", "slot": "armor", "name": "九天玄圣战甲（正·三转）", "class_req": "any", "level_req": 60, "job_req": 2, "faction_req": "righteous", "rarity": "legendary", "atk": 42, "def": 175, "hp": 1080, "mp": 320, "sell_price": 4800, "visual_primary": "#edf6ff", "visual_trim": "#ffd238", "visual_accent": "#28c8f5"},
+    {"id": "arm_60_e", "slot": "armor", "name": "冥皇灭世魔甲（邪·三转）", "class_req": "any", "level_req": 60, "job_req": 2, "faction_req": "evil", "rarity": "legendary", "atk": 56, "def": 162, "hp": 1020, "mp": 280, "sell_price": 4800, "visual_primary": "#18081c", "visual_trim": "#ff2442", "visual_accent": "#d038ff"},
+
+    {"id": "bracer_l_1", "slot": "bracer_l", "name": "皮质左护腕", "class_req": "any", "level_req": 1, "job_req": 0, "faction_req": "any", "rarity": "common", "atk": 3, "def": 5, "hp": 25, "mp": 0, "sell_price": 50},
+    {"id": "bracer_r_1", "slot": "bracer_r", "name": "皮质右护腕", "class_req": "any", "level_req": 1, "job_req": 0, "faction_req": "any", "rarity": "common", "atk": 3, "def": 5, "hp": 25, "mp": 0, "sell_price": 50},
+    {"id": "bracer_l_20", "slot": "bracer_l", "name": "玄钢左护手", "class_req": "any", "level_req": 15, "job_req": 1, "faction_req": "any", "rarity": "rare", "atk": 10, "def": 16, "hp": 90, "mp": 20, "sell_price": 260},
+    {"id": "bracer_r_20", "slot": "bracer_r", "name": "玄钢右护手", "class_req": "any", "level_req": 15, "job_req": 1, "faction_req": "any", "rarity": "rare", "atk": 10, "def": 16, "hp": 90, "mp": 20, "sell_price": 260},
+    {"id": "bracer_l_35_r", "slot": "bracer_l", "name": "青玉左护手（正）", "class_req": "any", "level_req": 35, "job_req": 2, "faction_req": "righteous", "rarity": "epic", "atk": 20, "def": 32, "hp": 190, "mp": 50, "sell_price": 760},
+    {"id": "bracer_r_35_r", "slot": "bracer_r", "name": "青玉右护手（正）", "class_req": "any", "level_req": 35, "job_req": 2, "faction_req": "righteous", "rarity": "epic", "atk": 20, "def": 32, "hp": 190, "mp": 50, "sell_price": 760},
+    {"id": "bracer_l_35_e", "slot": "bracer_l", "name": "血纹左护手（邪）", "class_req": "any", "level_req": 35, "job_req": 2, "faction_req": "evil", "rarity": "epic", "atk": 26, "def": 28, "hp": 180, "mp": 45, "sell_price": 760},
+    {"id": "bracer_r_35_e", "slot": "bracer_r", "name": "血纹右护手（邪）", "class_req": "any", "level_req": 35, "job_req": 2, "faction_req": "evil", "rarity": "epic", "atk": 26, "def": 28, "hp": 180, "mp": 45, "sell_price": 760},
+    {"id": "bracer_l_50", "slot": "bracer_l", "name": "天龙神铁左护手", "class_req": "any", "level_req": 50, "job_req": 2, "faction_req": "any", "rarity": "legendary", "atk": 38, "def": 48, "hp": 310, "mp": 80, "sell_price": 1650},
+    {"id": "bracer_r_50", "slot": "bracer_r", "name": "天龙神铁右护手", "class_req": "any", "level_req": 50, "job_req": 2, "faction_req": "any", "rarity": "legendary", "atk": 38, "def": 48, "hp": 310, "mp": 80, "sell_price": 1650},
+
+    {"id": "boots_1", "slot": "boots", "name": "布面快靴", "class_req": "any", "level_req": 1, "job_req": 0, "faction_req": "any", "rarity": "common", "atk": 0, "def": 6, "hp": 35, "mp": 10, "sell_price": 55},
+    {"id": "boots_20", "slot": "boots", "name": "踏云轻功靴", "class_req": "any", "level_req": 15, "job_req": 1, "faction_req": "any", "rarity": "rare", "atk": 4, "def": 18, "hp": 110, "mp": 35, "sell_price": 280},
+    {"id": "boots_35_r", "slot": "boots", "name": "御风白玉靴（正）", "class_req": "any", "level_req": 35, "job_req": 2, "faction_req": "righteous", "rarity": "epic", "atk": 12, "def": 36, "hp": 220, "mp": 70, "sell_price": 820},
+    {"id": "boots_35_e", "slot": "boots", "name": "追魂血影靴（邪）", "class_req": "any", "level_req": 35, "job_req": 2, "faction_req": "evil", "rarity": "epic", "atk": 16, "def": 32, "hp": 210, "mp": 65, "sell_price": 820},
+    {"id": "boots_50", "slot": "boots", "name": "凌波神行战靴", "class_req": "any", "level_req": 50, "job_req": 2, "faction_req": "any", "rarity": "legendary", "atk": 24, "def": 56, "hp": 360, "mp": 110, "sell_price": 1750},
+
+    {"id": "neck_10", "slot": "necklace", "name": "辟邪青玉坠", "class_req": "any", "level_req": 10, "job_req": 0, "faction_req": "any", "rarity": "rare", "atk": 8, "def": 12, "hp": 120, "mp": 40, "sell_price": 320},
+    {"id": "neck_35", "slot": "necklace", "name": "玄武护心链", "class_req": "any", "level_req": 35, "job_req": 2, "faction_req": "any", "rarity": "epic", "atk": 22, "def": 28, "hp": 280, "mp": 95, "sell_price": 960},
+    {"id": "neck_50", "slot": "necklace", "name": "九龙御天项链", "class_req": "any", "level_req": 50, "job_req": 2, "faction_req": "any", "rarity": "legendary", "atk": 42, "def": 46, "hp": 480, "mp": 160, "qigong_all": 1, "sell_price": 2400},
+
+    {"id": "ear_15", "slot": "earring", "name": "百炼气功耳环", "class_req": "any", "level_req": 15, "job_req": 1, "faction_req": "any", "rarity": "rare", "atk": 6, "def": 8, "hp": 80, "mp": 40, "qigong_all": 1, "sell_price": 450},
+    {"id": "ear_35", "slot": "earring", "name": "天罡气功耳环", "class_req": "any", "level_req": 35, "job_req": 2, "faction_req": "any", "rarity": "epic", "atk": 18, "def": 18, "hp": 190, "mp": 90, "qigong_all": 2, "sell_price": 1350},
+    {"id": "ear_50", "slot": "earring", "name": "武圣全气功耳环", "class_req": "any", "level_req": 50, "job_req": 2, "faction_req": "any", "rarity": "legendary", "atk": 32, "def": 32, "hp": 340, "mp": 150, "qigong_all": 3, "sell_price": 3200},
+
+    {"id": "ring_10", "slot": "ring", "name": "赤铜力戒", "class_req": "any", "level_req": 10, "job_req": 0, "faction_req": "any", "rarity": "rare", "atk": 14, "def": 4, "hp": 60, "mp": 20, "sell_price": 300},
+    {"id": "ring_35", "slot": "ring", "name": "盘龙霸王戒", "class_req": "any", "level_req": 35, "job_req": 2, "faction_req": "any", "rarity": "epic", "atk": 36, "def": 12, "hp": 160, "mp": 55, "sell_price": 1050},
+    {"id": "ring_50", "slot": "ring", "name": "天魔至尊戒", "class_req": "any", "level_req": 50, "job_req": 2, "faction_req": "any", "rarity": "legendary", "atk": 64, "def": 24, "hp": 290, "mp": 100, "sell_price": 2600}
+  ]
+}

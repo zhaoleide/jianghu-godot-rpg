@@ -42,6 +42,8 @@ func _ready() -> void:
 	GameState.cloak_changed.connect(_on_cloak_changed)
 	GameState.faction_changed.connect(func(_f: String) -> void: _refresh_faction_aura())
 	GameState.job_changed.connect(func(_j: int) -> void: _refresh_faction_aura())
+	InventorySystem.equipment_changed.connect(_refresh_equipment_visuals)
+	_refresh_equipment_visuals()
 
 
 func _setup_collision() -> void:
@@ -209,6 +211,25 @@ func _equip_class_weapon() -> void:
 	var c1: Color = Color.from_string(str(c.get("primary_color", "#38d8ff")), Color.CYAN)
 	var c2: Color = Color.from_string(str(c.get("secondary_color", "#ffffff")), Color.WHITE)
 	weapon_trail.set_colors(c1, c2)
+	_refresh_equipment_visuals()
+
+
+func _refresh_equipment_visuals() -> void:
+	var arm: Dictionary = InventorySystem.get_armor_visual_info()
+	WuxiaRigFactory.update_armor_visual(
+		rig,
+		Color.from_string(str(arm.get("primary", "#386894")), Color.STEEL_BLUE),
+		Color.from_string(str(arm.get("trim", "#d8be7c")), Color.GOLD),
+		Color.from_string(str(arm.get("accent", "#9e3c3c")), Color.CRIMSON)
+	)
+	var wp: Dictionary = InventorySystem.get_weapon_visual_info()
+	if current_weapon_node != null and is_instance_valid(current_weapon_node):
+		WuxiaRigFactory.tint_weapon_visual(
+			current_weapon_node,
+			Color.from_string(str(wp.get("tint", "#cfe6f5")), Color.WHITE),
+			str(wp.get("rarity", "common"))
+		)
+	weapon_glow.apply_level(int(wp.get("enhance", GameState.enhance_level)))
 
 
 func set_click_move_destination(dest: Vector3) -> void:

@@ -17,6 +17,7 @@ boot_splash/bg_color=Color(0.24, 0.50, 0.72, 1)
 [autoload]
 
 GameState="*res://scripts/core/game_state.gd"
+InventorySystem="*res://scripts/core/inventory_system.gd"
 AssetSlots="*res://scripts/core/asset_slot_loader.gd"
 JianghuAudio="*res://scripts/audio/jianghu_audio.gd"
 

@@ -61,6 +61,8 @@ func _register_inputs() -> void:
 	_ensure_key("target_next", [KEY_TAB])
 	_ensure_key("toggle_panel", [KEY_C])
 	_ensure_key("toggle_qigong", [KEY_K])
+	_ensure_key("toggle_bag", [KEY_B, KEY_I])
+	_ensure_key("pickup_loot", [KEY_G])
 	_ensure_key("toggle_meditate", [KEY_Z])
 	_ensure_key("close_modal", [KEY_ESCAPE])
 
@@ -91,6 +93,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact"):
 		_try_interact_nearest_npc()
 		return
+	if event.is_action_pressed("pickup_loot"):
+		if combat_system.pickup_nearby_loot() == 0:
+			GameState.add_log("附近没有可拾取的地面战利品。", "#cfd8dc")
+		return
 	if event.is_action_pressed("basic_attack"):
 		combat_system.cast_basic_attack()
 		return
@@ -100,6 +106,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_qigong"):
 		if hud != null:
 			hud.open_qigong_modal()
+		return
+	if event.is_action_pressed("toggle_bag"):
+		if hud != null:
+			hud.open_bag_modal()
 		return
 	if event.is_action_pressed("toggle_panel"):
 		if hud != null:
@@ -113,7 +123,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_hotbar_triggered(i)
 			return
 
-	# Option-3 left-click: click NPC to talk, click enemy to target/attack, click ground to walk
+	# Option-3 left-click: click NPC to talk, click loot to collect, click enemy to target/attack, click ground to walk
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and orbit_camera != null and orbit_camera.camera != null:
@@ -133,6 +143,11 @@ func _handle_world_left_click(screen_pos: Vector2) -> void:
 	if collider is Node and (collider as Node).has_meta("npc_id") and hud != null:
 		hud.open_npc_modal(str((collider as Node).get_meta("npc_id")))
 		JianghuAudio.play_ui_click()
+		return
+	if collider is Node and (collider as Node).has_meta("loot_ref"):
+		var drop: LootDrop3D = (collider as Node).get_meta("loot_ref") as LootDrop3D
+		if is_instance_valid(drop) and drop.collect():
+			JianghuAudio.play_ui_click()
 		return
 	if collider is Node and (collider as Node).has_meta("enemy_ref"):
 		var enemy: EnemyActor = (collider as Node).get_meta("enemy_ref") as EnemyActor

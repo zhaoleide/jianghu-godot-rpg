@@ -298,15 +298,24 @@ func get_glow_tier_int(lvl: int = -1) -> int:
 			return 0
 
 
+func _equip_bonuses() -> Dictionary:
+	var inv: Node = get_node_or_null("/root/InventorySystem")
+	if inv != null and inv.has_method("get_total_bonuses"):
+		return inv.call("get_total_bonuses") as Dictionary
+	return {}
+
+
 func get_atk() -> int:
 	var c: Dictionary = get_class_data()
 	var cloak: Dictionary = get_cloak_data()
 	var enh: Dictionary = get_enhance_info()
+	var eq: Dictionary = _equip_bonuses()
 	var base: int = int(c.get("base_atk", 46))
 	var lvl_gain: int = (level - 1) * 7
 	var job_gain: int = (28 if job_tier >= 1 else 0) + (65 if job_tier >= 2 else 0)
 	var raw_total: float = float(
-		base + lvl_gain + job_gain + int(cloak.get("atk_bonus", 0)) + int(enh.get("atk_bonus", 0))
+		base + lvl_gain + job_gain + int(cloak.get("atk_bonus", 0))
+		+ int(enh.get("atk_bonus", 0)) + int(eq.get("atk", 0))
 	)
 	raw_total *= (1.0 + get_qigong_stat("atk_pct"))
 	if rage_burst_timer > 0.0:
@@ -317,9 +326,12 @@ func get_atk() -> int:
 func get_def() -> int:
 	var c: Dictionary = get_class_data()
 	var cloak: Dictionary = get_cloak_data()
+	var eq: Dictionary = _equip_bonuses()
 	var base: int = int(c.get("base_def", 18))
 	var job_gain: int = (12 if job_tier >= 1 else 0) + (28 if job_tier >= 2 else 0)
-	var raw_total: float = float(base + (level - 1) * 3 + job_gain + int(cloak.get("def_bonus", 0)))
+	var raw_total: float = float(
+		base + (level - 1) * 3 + job_gain + int(cloak.get("def_bonus", 0)) + int(eq.get("def", 0))
+	)
 	raw_total *= (1.0 + get_qigong_stat("def_pct"))
 	if shield_timer > 0.0:
 		raw_total *= 1.5
@@ -328,12 +340,14 @@ func get_def() -> int:
 
 func get_combat_bonuses() -> Dictionary:
 	var base_c: float = 0.34 if rage_burst_timer > 0.0 else 0.20
+	var eq: Dictionary = _equip_bonuses()
 	return {
 		"crit_chance": clampf(base_c + get_qigong_stat("crit_chance"), 0.05, 0.85),
 		"crit_mult": 1.55 + get_qigong_stat("crit_dmg"),
 		"super_crit": clampf(get_qigong_stat("super_crit_chance"), 0.0, 0.55),
 		"combo_chance": clampf(get_qigong_stat("combo_chance"), 0.0, 0.65),
-		"skill_dmg_mult": 1.0 + get_qigong_stat("skill_dmg_pct"),
+		"skill_dmg_mult": 1.0 + get_qigong_stat("skill_dmg_pct") + float(eq.get("wugong_pct", 0.0)),
+		"chase_dmg": int(eq.get("chase_dmg", 0)),
 		"min_floor": clampf(0.90 + get_qigong_stat("min_dmg_floor") * 0.5, 0.90, 1.08),
 		"range_bonus": get_qigong_stat("range_bonus"),
 		"heal_mult": 1.0 + get_qigong_stat("heal_pct"),
@@ -356,10 +370,16 @@ func _rage_gain_mult() -> float:
 func recalc_stats(refill: bool = false) -> void:
 	var c: Dictionary = get_class_data()
 	var cloak: Dictionary = get_cloak_data()
+	var eq: Dictionary = _equip_bonuses()
 	var job_hp: int = (180 if job_tier >= 1 else 0) + (420 if job_tier >= 2 else 0)
 	var job_mp: int = (90 if job_tier >= 1 else 0) + (220 if job_tier >= 2 else 0)
-	var base_hp: float = float(int(c.get("base_hp", 420)) + (level - 1) * 65 + job_hp + int(cloak.get("hp_bonus", 0)))
-	var base_mp: float = float(int(c.get("base_mp", 200)) + (level - 1) * 28 + job_mp)
+	var base_hp: float = float(
+		int(c.get("base_hp", 420)) + (level - 1) * 65 + job_hp
+		+ int(cloak.get("hp_bonus", 0)) + int(eq.get("hp", 0))
+	)
+	var base_mp: float = float(
+		int(c.get("base_mp", 200)) + (level - 1) * 28 + job_mp + int(eq.get("mp", 0))
+	)
 	max_hp = int(round(base_hp * (1.0 + get_qigong_stat("hp_pct"))))
 	max_mp = int(round(base_mp * (1.0 + get_qigong_stat("mp_pct"))))
 	exp_to_next = 90 + (level - 1) * 55
@@ -550,13 +570,15 @@ func use_mp_potion() -> bool:
 func take_damage(raw_dmg: int, attacker: Node3D = null) -> int:
 	if meditating:
 		meditating = false
-	# 1. 百变神行（回避判定）
-	var dodge_p: float = clampf(get_qigong_stat("dodge_chance"), 0.0, 0.50)
+	var eq: Dictionary = _equip_bonuses()
+	# 1. 百变神行 + 寒玉石回避判定
+	var dodge_p: float = clampf(get_qigong_stat("dodge_chance") + float(eq.get("dodge_pct", 0.0)), 0.0, 0.60)
 	if dodge_p > 0.0 and randf() < dodge_p:
 		defense_proc_triggered.emit("dodge", 0, attacker)
 		return 0
 
-	var mitigated: int = maxi(4, raw_dmg - int(round(float(get_def()) * 0.45)))
+	var wudef_red: float = clampf(float(eq.get("wudef_pct", 0.0)), 0.0, 0.45)
+	var mitigated: int = maxi(4, int(round(float(raw_dmg - int(round(float(get_def()) * 0.45))) * (1.0 - wudef_red))))
 
 	# 2. 护身罡气（50% 减伤护体）
 	var guard_p: float = clampf(get_qigong_stat("guard_chance"), 0.0, 0.55)

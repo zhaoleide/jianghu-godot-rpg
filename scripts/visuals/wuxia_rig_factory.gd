@@ -262,6 +262,63 @@ static func update_cloak_visual(rig: Dictionary, cloak_color: Color, trim_color:
 			ct.material_override = tdup
 
 
+static func update_armor_visual(rig: Dictionary, primary: Color, trim: Color, accent: Color) -> void:
+	var body_root: Node = rig.get("body_root") as Node
+	if body_root == null:
+		return
+	_apply_armor_palette_recursive(body_root, primary, trim, accent)
+
+
+static func _apply_armor_palette_recursive(node: Node, primary: Color, trim: Color, accent: Color) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		var surf_cnt: int = mi.mesh.get_surface_count() if mi.mesh != null else 0
+		for si: int in range(surf_cnt):
+			var mat: Material = mi.get_active_material(si)
+			if not (mat is StandardMaterial3D):
+				continue
+			var sm: StandardMaterial3D = mat as StandardMaterial3D
+			var mn: String = sm.resource_name.to_lower()
+			if "wuxiagarmentrobe" in mn:
+				sm.albedo_color = primary
+			elif "wuxiagarmentgold" in mn:
+				sm.albedo_color = trim
+				sm.metallic = 0.78
+				sm.roughness = 0.28
+			elif "wuxiagarmentaccent" in mn:
+				sm.albedo_color = accent
+			elif "tops_01_cloth" in mn or "bottoms_01_cloth" in mn or "shoes_01_cloth" in mn:
+				sm.albedo_color = Color.WHITE.lerp(primary, 0.42)
+	for ch: Node in node.get_children():
+		_apply_armor_palette_recursive(ch, primary, trim, accent)
+
+
+static func tint_weapon_visual(weapon_node: Node3D, tint_col: Color, rarity: String) -> void:
+	if weapon_node == null:
+		return
+	var scale_mult: float = 1.14 if rarity == "legendary" else (1.07 if rarity == "epic" else 1.0)
+	weapon_node.scale = Vector3.ONE * scale_mult
+	_apply_weapon_tint_recursive(weapon_node, tint_col, rarity)
+
+
+static func _apply_weapon_tint_recursive(node: Node, tint_col: Color, rarity: String) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		var surf_cnt: int = mi.mesh.get_surface_count() if mi.mesh != null else 0
+		for si: int in range(surf_cnt):
+			var mat: Material = mi.get_active_material(si)
+			if mat is StandardMaterial3D:
+				var dup: StandardMaterial3D = (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+				dup.albedo_color = dup.albedo_color.lerp(tint_col, 0.55)
+				if rarity in ["epic", "legendary"]:
+					dup.emission_enabled = true
+					dup.emission = tint_col
+					dup.emission_energy_multiplier = 0.35 if rarity == "legendary" else 0.18
+				mi.set_surface_override_material(si, dup)
+	for ch: Node in node.get_children():
+		_apply_weapon_tint_recursive(ch, tint_col, rarity)
+
+
 static func build_monster_rig(monster_id: String, slot_id: String, scale_val: float = 1.0) -> Dictionary:
 	var root: Node3D = Node3D.new()
 	root.name = "MonsterRig_" + monster_id

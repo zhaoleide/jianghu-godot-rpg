@@ -190,5 +190,57 @@ func _run_captures() -> void:
 	await _wait_frames(2)
 	await _save_shot("09_qigong_panel_ui.png")
 
+	# Shot 10: Phase 3B — Lv.50 Righteous Armor & Weapon + 8-Slot Bag UI (B key)
+	var inv: Node = root.get_node("InventorySystem")
+	hud.call("close_modal")
+	gs.call("switch_class", "sword")
+	inv.call("grant_demo_set", 50, "righteous")
+	gs.call("set_cloak", 0)
+	player.global_position = Vector3(-2.5, 0.0, 5.2)
+	player.call("face_toward_world_pos", Vector3(-6.0, 0.0, 12.0))
+	cam.call("set_view", 155.0, -10.0, 5.8)
+	hud.call("open_bag_modal")
+	await _wait_frames(3)
+	await _save_shot("10_phase3b_bag_righteous_lv50.png")
+
+	# Shot 11: Phase 3B — Lv.50 Evil Armor (血煞修罗甲) + +10 Weapon + Glowing 3D Ground Loot Pillars!
+	hud.call("close_modal")
+	gs.call("switch_class", "blade")
+	inv.call("grant_demo_set", 50, "evil")
+	gs.call("set_cloak", 2)
+	gs.call("set_enhance_level_preview", 10)
+	player.global_position = Vector3(0.0, 0.0, 27.0)
+	player.call("face_toward_world_pos", Vector3(2.0, 0.0, 32.0))
+	var d_leg: Dictionary = inv.call("create_item", "wp_blade_50_e", 0) as Dictionary
+	var d_ep: Dictionary = inv.call("create_item", "arm_35_e", 0) as Dictionary
+	cs.call(
+		"spawn_loot_drop",
+		{"kind": "item", "item": d_leg, "name": str(d_leg.get("name", "")), "rarity": "legendary"},
+		player.global_position + Vector3(-2.0, 0.0, 2.2)
+	)
+	cs.call(
+		"spawn_loot_drop",
+		{"kind": "item", "item": d_ep, "name": str(d_ep.get("name", "")), "rarity": "epic"},
+		player.global_position + Vector3(1.8, 0.0, 2.4)
+	)
+	cs.call(
+		"spawn_loot_drop",
+		{"kind": "stone", "stone_id": "diamond_wugong", "name": "金刚石（武功+18%）", "rarity": "rare"},
+		player.global_position + Vector3(0.0, 0.0, 3.3)
+	)
+	cam.call("set_view", 162.0, -14.0, 6.8)
+	await _wait_frames(3)
+	await _save_shot("11_phase3b_evil_armor_loot_pillars.png")
+
+	# Shot 12: Phase 3B — Daojianxiao 4-Socket Synthesis UI open at Forge Pavilion
+	player.global_position = Vector3(12.2, 0.0, 5.5)
+	player.call("face_toward_world_pos", Vector3(10.0, 0.0, 9.0))
+	cam.call("set_view", -22.0, -12.0, 6.6)
+	hud.set("_smith_tab", "synth")
+	hud.set("_smith_slot", "weapon")
+	hud.call("open_npc_modal", "daojianxiao")
+	await _wait_frames(3)
+	await _save_shot("12_phase3b_smith_synthesis_ui.png")
+
 	print("ALL_SHOTS_DONE")
 	quit(0)

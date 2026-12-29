@@ -9,6 +9,7 @@ var player: PlayerController = null
 var vfx: SkillVfxFactory = null
 var orbit_camera: OrbitCamera = null
 var enemies: Array[EnemyActor] = []
+var loot_drops: Array[LootDrop3D] = []
 var _respawn_timers: Dictionary = {}
 var _target_cycle_idx: int = 0
 var _basic_attack_cd: float = 0.0
@@ -286,6 +287,7 @@ func _apply_hit_wave(
 	var crit_p: float = float(bonuses.get("crit_chance", 0.20))
 	var crit_m: float = float(bonuses.get("crit_mult", 1.55))
 	var super_p: float = float(bonuses.get("super_crit", 0.0))
+	var chase_dmg: int = int(bonuses.get("chase_dmg", 0))
 
 	for e: EnemyActor in targets:
 		if not is_instance_valid(e) or not e.is_alive:
@@ -294,7 +296,7 @@ func _apply_hit_wave(
 		var is_crit: bool = is_super or (randf() < crit_p)
 		var variance: float = randf_range(min_floor, 1.12)
 		var mult: float = 2.30 if is_super else (crit_m if is_crit else 1.0)
-		var dmg: int = maxi(10, int(round(base_atk * variance * mult)))
+		var dmg: int = maxi(10, int(round(base_atk * variance * mult)) + chase_dmg)
 		e.apply_damage(dmg)
 		if vfx != null:
 			var pop_col: Color = Color(1.0, 0.30, 0.25) if is_super else (
@@ -319,6 +321,13 @@ func _on_enemy_defeated(enemy: EnemyActor) -> void:
 	GameState.add_log("击败【%s】！%s" % [enemy.display_name, loot_note], "#ffe07d")
 	GameState.add_rage(14.0 if not enemy.is_boss else 40.0)
 	JianghuAudio.play_heavy_hit()
+
+	var drops: Array[Dictionary] = InventorySystem.roll_monster_drop(enemy.level, enemy.is_boss)
+	for di: int in range(drops.size()):
+		var ang: float = float(di) * 2.2 + randf_range(-0.4, 0.4)
+		var off: Vector3 = Vector3(cos(ang) * 1.15, 0.0, sin(ang) * 1.15)
+		spawn_loot_drop(drops[di], enemy.global_position + off)
+
 	if vfx != null:
 		vfx.spawn_floating_number(enemy.global_position, "+%d EXP" % enemy.exp_reward, Color(0.55, 1.0, 0.65), false)
 		if got_stone:
@@ -326,6 +335,34 @@ func _on_enemy_defeated(enemy: EnemyActor) -> void:
 		if leveled and player != null:
 			vfx.spawn_level_up_pillar(player.global_position, false)
 			JianghuAudio.play_level_up()
+
+
+func spawn_loot_drop(drop_data: Dictionary, world_pos: Vector3) -> LootDrop3D:
+	var pillar: LootDrop3D = LootDrop3D.new()
+	pillar.name = "LootDrop_%d" % loot_drops.size()
+	add_child(pillar)
+	pillar.setup(drop_data, world_pos)
+	pillar.picked_up.connect(func(node: LootDrop3D) -> void: loot_drops.erase(node))
+	loot_drops.append(pillar)
+	return pillar
+
+
+func pickup_nearby_loot(max_dist: float = 9.5) -> int:
+	if player == null:
+		return 0
+	var count: int = 0
+	for drop: LootDrop3D in loot_drops.duplicate():
+		if not is_instance_valid(drop):
+			loot_drops.erase(drop)
+			continue
+		if drop.global_position.distance_to(player.global_position) <= max_dist:
+			if drop.collect():
+				count += 1
+	if count > 0:
+		JianghuAudio.play_ui_click()
+		if vfx != null:
+			vfx.spawn_floating_number(player.global_position, "拾取 %d 件战利品!" % count, Color(1.0, 0.88, 0.42), true)
+	return count
 
 
 func _play_class_sfx() -> void:

@@ -211,12 +211,82 @@ func _run_tests() -> void:
 	gs.call("reset_class_qigong")
 	_assert_true(int(gs.call("get_spent_qigong_points")) == 0, "Qigong reset failed")
 
+	# 12. Phase 3B: Verify InventorySystem, 8-slot equipment, faction restrictions, synthesis, 3D loot, Save/Load
+	var inv: Node = root.get_node_or_null("InventorySystem")
+	_assert_true(inv != null, "InventorySystem autoload missing")
+	var templates_cnt: int = (inv.get("templates_catalog") as Dictionary).size()
+	_assert_true(templates_cnt >= 60, "Expected >= 60 equipment templates, got %d" % templates_cnt)
+
+	# Verify Righteous player cannot equip Evil Lv.35 weapon
+	gs.set("level", 45)
+	gs.call("advance_job2", "righteous")
+	gs.call("switch_class", "sword")
+	var evil_wp: Dictionary = inv.call("create_item", "wp_sword_35_e", 0) as Dictionary
+	var chk_evil: Dictionary = inv.call("can_equip", evil_wp) as Dictionary
+	_assert_true(not bool(chk_evil.get("ok", true)), "Righteous player should NOT equip Evil weapon")
+
+	# Grant full Lv.50 Righteous 8-slot set & verify all 8 slots populated + stats boosted
+	var atk_pre_set: int = int(gs.call("get_atk"))
+	inv.call("grant_demo_set", 50, "righteous")
+	var eq_dict: Dictionary = inv.get("equipped") as Dictionary
+	_assert_true(eq_dict.size() == 8, "Expected all 8 equipment slots filled, got %d" % eq_dict.size())
+	_assert_true(int(gs.call("get_atk")) > atk_pre_set + 100, "Lv.50 equipment set did not boost ATK")
+	_assert_true(int(gs.get("qigong_bonus_all")) >= 4, "Expected qigong_bonus_all >= 4 from Lv.50 set + socket")
+
+	# Verify 4-socket synthesis on a fresh weapon
+	var fresh_wp: Dictionary = inv.call("create_item", "wp_sword_50_r", 0) as Dictionary
+	inv.call("add_item", fresh_wp)
+	var eq_res: Dictionary = inv.call("equip_item", int(fresh_wp.get("uid", -1))) as Dictionary
+	_assert_true(bool(eq_res.get("ok", false)), "Failed to equip fresh Lv.50 Righteous sword")
+	inv.call("add_stone", "diamond_atk", 20)
+	inv.call("add_stone", "lucky_charm", 20)
+	gs.set("silver", 20000)
+	var synth_successes: int = 0
+	for _attempt: int in range(15):
+		var sres: Dictionary = inv.call("synthesize_stone", "weapon", "diamond_atk", true) as Dictionary
+		if bool(sres.get("success", false)):
+			synth_successes += 1
+		if int(sres.get("sockets", 0)) >= 2:
+			break
+	_assert_true(synth_successes >= 1, "Stone synthesis never succeeded in 15 attempts")
+
+	# Verify 3D loot drop pillar spawn & pickup
+	var bag_before_pick: int = (inv.get("bag") as Array).size()
+	var drop_it: Dictionary = inv.call("create_item", "ring_50", 0) as Dictionary
+	cs.call(
+		"spawn_loot_drop",
+		{"kind": "item", "item": drop_it, "name": str(drop_it.get("name", "")), "rarity": "legendary"},
+		player.global_position + Vector3(1.5, 0.0, 0.0)
+	)
+	var picked: int = int(cs.call("pickup_nearby_loot", 8.0))
+	_assert_true(picked >= 1, "3D ground loot pickup failed")
+	_assert_true((inv.get("bag") as Array).size() >= bag_before_pick + 1, "Picked item missing from bag")
+
+	# Verify Bag & Smith modals open cleanly
+	hud.call("open_bag_modal")
+	_assert_true(bool(hud.call("is_modal_open")), "Bag modal failed to open")
+	hud.call("close_modal")
+	hud.set("_smith_tab", "synth")
+	hud.call("open_npc_modal", "daojianxiao")
+	_assert_true(bool(hud.call("is_modal_open")), "Daojianxiao synthesis modal failed to open")
+	hud.call("close_modal")
+
+	# Verify JSON Save/Load round-trip to scratch save file
+	var test_save: String = "user://test_verify_save.json"
+	gs.set("silver", 12345)
+	_assert_true(bool(inv.call("save_game", test_save)), "Save game failed")
+	gs.set("silver", 1)
+	_assert_true(bool(inv.call("load_game", test_save)), "Load game failed")
+	_assert_true(int(gs.get("silver")) == 12345, "Loaded silver mismatch after save/load round-trip")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_save))
+
 	var summary: Dictionary = {
 		"ok": _errors.is_empty(),
 		"errors": _errors.size(),
 		"classes": classes.size(),
 		"qigong": total_qigong,
 		"skills": total_skills,
+		"equip_templates": templates_cnt,
 		"enemies": enemies_arr.size(),
 		"npcs": (wb.get("npc_nodes") as Dictionary).size(),
 		"slots_checked": required_glbs.size(),
