@@ -7,6 +7,7 @@ extends CanvasLayer
 signal hotbar_triggered(slot_num: int)
 signal quick_enhance_requested(target_lvl: int)
 signal job1_requested
+signal job2_requested(faction_id: String)
 
 var player: PlayerController = null
 var combat_system: CombatSystem = null
@@ -55,6 +56,8 @@ func _ready() -> void:
 	GameState.enhance_changed.connect(func(_l: int) -> void: _refresh_hud())
 	GameState.cloak_changed.connect(func(_i: int) -> void: _refresh_hud())
 	GameState.job_changed.connect(func(_j: int) -> void: _refresh_hud())
+	GameState.faction_changed.connect(func(_f: String) -> void: _refresh_hud())
+	GameState.qigong_changed.connect(_refresh_hud)
 	GameState.target_changed.connect(func(_t: Node3D) -> void: _refresh_target())
 	GameState.log_added.connect(_append_log)
 	_refresh_hud()
@@ -302,11 +305,13 @@ func _refresh_hud() -> void:
 	_rage_bar.value = GameState.rage
 	_exp_bar.max_value = GameState.exp_to_next
 	_exp_bar.value = GameState.exp_val
-	_stats_lbl.text = "气血 %d/%d  内力 %d/%d  攻击 %d  怒气 %d%%" % [
-		GameState.hp, GameState.max_hp, GameState.mp, GameState.max_mp, GameState.get_atk(), int(GameState.rage)
+	_stats_lbl.text = "气血 %d/%d  内力 %d/%d  攻 %d  防 %d  气功点 %d" % [
+		GameState.hp, GameState.max_hp, GameState.mp, GameState.max_mp,
+		GameState.get_atk(), GameState.get_def(), GameState.get_unspent_qigong_points()
 	]
-	_loot_lbl.text = "银两 %d · 强化石 %d · 兵器 %s +%d" % [
-		GameState.silver, GameState.enhance_stones, str(c.get("weapon_name", "")), GameState.enhance_level
+	_loot_lbl.text = "银两 %d · 强化石 %d · %s +%d · %s" % [
+		GameState.silver, GameState.enhance_stones, str(c.get("weapon_name", "")),
+		GameState.enhance_level, GameState.get_faction_label()
 	]
 	if _quest_lbl != null:
 		_quest_lbl.text = GameState.get_quest_summary()
@@ -316,29 +321,34 @@ func _refresh_hud() -> void:
 func _refresh_hotbar_cooldowns() -> void:
 	if _hotbar_buttons.size() < 10:
 		return
-	for slot_num: int in range(1, 4):
+	for slot_num: int in range(1, 6):
 		var btn: Button = _hotbar_buttons[slot_num - 1]
 		var s: Dictionary = GameState.get_skill_by_slot(slot_num)
 		var sid: String = str(s.get("id", ""))
 		var nm: String = str(s.get("name", "武功"))
 		if nm.length() > 5:
 			nm = nm.substr(0, 4) + "…"
-		var locked: bool = GameState.job_tier < int(s.get("job_req", 0))
+		var job_req: int = int(s.get("job_req", 0))
+		var lvl_req: int = int(s.get("level_req", 0))
+		var locked_job: bool = GameState.job_tier < job_req
+		var locked_lvl: bool = lvl_req > 0 and GameState.level < lvl_req
 		var key_lbl: String = "F%d/%d" % [slot_num, slot_num]
-		if locked:
-			btn.text = "%s\n[一转]%s" % [key_lbl, str(s.get("name", "武功")).substr(0, 3)]
+		if locked_job:
+			var tag: String = "二转" if job_req >= 2 else "一转"
+			btn.text = "%s\n[%s]%s" % [key_lbl, tag, str(s.get("name", "武功")).substr(0, 2)]
+		elif locked_lvl:
+			btn.text = "%s\n[Lv%d]%s" % [key_lbl, lvl_req, str(s.get("name", "武功")).substr(0, 2)]
 		elif GameState.skill_cooldowns.has(sid):
 			btn.text = "%s\n%.1fs" % [key_lbl, float(GameState.skill_cooldowns[sid])]
 		else:
 			btn.text = "%s\n%s" % [key_lbl, nm]
 
-	_hotbar_buttons[3].text = "F4/4\n轻功%s" % ("●" if GameState.qinggong_active else "")
-	_hotbar_buttons[4].text = "F5/5\n怒气%d%%" % int(GameState.rage)
-	_hotbar_buttons[5].text = "F6/6\n金创(%d)" % GameState.hp_potions
-	_hotbar_buttons[6].text = "F7/7\n人参(%d)" % GameState.mp_potions
-	_hotbar_buttons[7].text = "F8/8\n打坐%s" % ("●" if GameState.meditating else "")
-	_hotbar_buttons[8].text = "F9/9\n换职业"
-	_hotbar_buttons[9].text = "F10/0\n角色/槽位"
+	_hotbar_buttons[5].text = "F6/6\n轻功%s" % ("●" if GameState.qinggong_active else "")
+	_hotbar_buttons[6].text = "F7/7\n怒气%d%%" % int(GameState.rage)
+	_hotbar_buttons[7].text = "F8/8\n金创(%d)" % GameState.hp_potions
+	_hotbar_buttons[8].text = "F9/9\n人参(%d)" % GameState.mp_potions
+	var unspent: int = GameState.get_unspent_qigong_points()
+	_hotbar_buttons[9].text = "F10/K\n气功%s" % ("(+%d)" % unspent if unspent > 0 else "")
 
 
 func _refresh_target() -> void:
@@ -401,6 +411,77 @@ func _add_modal_label(txt: String, col: Color = Color(0.95, 0.93, 0.85)) -> Labe
 	return lbl
 
 
+func open_qigong_modal() -> void:
+	if is_modal_open() and _current_modal_id == "qigong":
+		close_modal()
+		return
+	var c: Dictionary = GameState.get_class_data()
+	var unspent: int = GameState.get_unspent_qigong_points()
+	var spent: int = GameState.get_spent_qigong_points()
+	_reset_modal("qigong", "气功修炼 · %s（剩余 %d 点）" % [str(c.get("name", "")), unspent])
+	_add_modal_label(
+		"称号：%s（%s） · 已用 %d / 总计 %d 气功点（按 K / F10 随时打开，按 C 切换职业）" % [
+			GameState.get_job_title(), GameState.get_faction_label(), spent, GameState.get_total_qigong_points()
+		],
+		Color(1.0, 0.90, 0.52)
+	)
+	for q: Dictionary in GameState.get_class_qigong():
+		var qid: String = str(q.get("id", ""))
+		var qname: String = str(q.get("name", ""))
+		var max_l: int = int(q.get("max_level", 20))
+		var req_j: int = int(q.get("job_req", 0))
+		var cur_l: int = GameState.get_qigong_invested(qid)
+		var locked: bool = GameState.job_tier < req_j
+
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		_modal_body.add_child(row)
+
+		var info: Label = Label.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var bonus_txt: String = "+%d" % GameState.qigong_bonus_all if GameState.qigong_bonus_all > 0 and cur_l > 0 else ""
+		var lock_txt: String = " [二转解锁]" if locked else ""
+		info.text = "【%s】 Lv.%d%s/%d%s\n%s" % [qname, cur_l, bonus_txt, max_l, lock_txt, str(q.get("desc", ""))]
+		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.add_theme_font_size_override("font_size", 12)
+		info.add_theme_color_override("font_color", Color(0.62, 0.65, 0.70) if locked else Color(0.90, 0.97, 1.0))
+		row.add_child(info)
+
+		var b1: Button = Button.new()
+		b1.text = "+1"
+		b1.disabled = locked or unspent <= 0 or cur_l >= max_l
+		var target_id: String = qid
+		b1.pressed.connect(func() -> void:
+			if GameState.allocate_qigong(target_id, 1):
+				JianghuAudio.play_ui_click()
+				_current_modal_id = ""
+				open_qigong_modal()
+		)
+		row.add_child(b1)
+
+		var b5: Button = Button.new()
+		b5.text = "+5"
+		b5.disabled = locked or unspent <= 0 or cur_l >= max_l
+		b5.pressed.connect(func() -> void:
+			if GameState.allocate_qigong(target_id, 5):
+				JianghuAudio.play_enhance_success()
+				_current_modal_id = ""
+				open_qigong_modal()
+		)
+		row.add_child(b5)
+
+	var reset_btn: Button = Button.new()
+	reset_btn.text = "洗点重置当前职业气功（返还全部气功点）"
+	reset_btn.disabled = spent <= 0
+	reset_btn.pressed.connect(func() -> void:
+		GameState.reset_class_qigong()
+		JianghuAudio.play_ui_click()
+		_current_modal_id = ""
+		open_qigong_modal()
+	)
+	_modal_body.add_child(reset_btn)
+
+
 func _open_smith_modal() -> void:
 	var c: Dictionary = GameState.get_class_data()
 	var cur_info: Dictionary = GameState.get_enhance_info(GameState.enhance_level)
@@ -451,39 +532,88 @@ func _open_smith_modal() -> void:
 
 
 func _open_master_modal() -> void:
-	_reset_modal("xuanbo_master", "泫勃派门主 · 一转晋升")
-	_add_modal_label("“少侠初入江湖，先赴南门外翠坡历练。达 10 级归来即可完成【一转】，解禁 F3 终极绝技！”", Color(0.86, 0.96, 1.0))
-	_add_modal_label("当前等级：Lv.%d / 10   称号：%s" % [GameState.level, GameState.get_job_title()])
+	_reset_modal("xuanbo_master", "泫勃派门主 · 一转 / 正邪二转")
+	_add_modal_label(
+		"“10级可晋升【一转】解禁 F3 绝技；35级可择【正/邪二转】，解禁 F4/F5 阵营神技与终极气功！”",
+		Color(0.86, 0.96, 1.0)
+	)
+	_add_modal_label(
+		"当前等级：Lv.%d   阵营：%s   称号：%s" % [
+			GameState.level, GameState.get_faction_label(), GameState.get_job_title()
+		]
+	)
 
-	var job_btn: Button = Button.new()
+	var job1_btn: Button = Button.new()
 	if GameState.job_tier >= 1:
-		job_btn.text = "已完成一转【%s】" % GameState.get_job_title()
-		job_btn.disabled = true
+		job1_btn.text = "✓ 已完成一转"
+		job1_btn.disabled = true
 	elif GameState.can_advance_job1():
-		job_btn.text = "★ 立即晋升【一转】解禁 F3 绝技"
+		job1_btn.text = "★ 立即晋升【一转】（解锁 F3 绝技 + 5 气功点）"
 	else:
-		job_btn.text = "尚未达到 10 级（继续刷怪升级）"
-		job_btn.disabled = true
-	job_btn.pressed.connect(func() -> void:
+		job1_btn.text = "一转需 Lv.10（当前 Lv.%d）" % GameState.level
+		job1_btn.disabled = true
+	job1_btn.pressed.connect(func() -> void:
 		if GameState.advance_job1():
 			job1_requested.emit()
 			JianghuAudio.play_level_up()
 			_open_master_modal()
 	)
-	_modal_body.add_child(job_btn)
+	_modal_body.add_child(job1_btn)
 
-	if GameState.job_tier == 0 and GameState.level < 10:
-		var boost_btn: Button = Button.new()
-		boost_btn.text = "【演武体验】直达 10 级并体验一转"
-		boost_btn.pressed.connect(func() -> void:
-			GameState.level = 10
-			GameState.recalc_stats(true)
-			GameState.advance_job1()
-			job1_requested.emit()
+	_add_modal_label("— 35 级正邪派二转（解锁 F4/F5 正邪绝技 & 终极气功）—", Color(1.0, 0.86, 0.45))
+	var fac_row: HBoxContainer = HBoxContainer.new()
+	_modal_body.add_child(fac_row)
+
+	var r_btn: Button = Button.new()
+	r_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r_btn.text = "★ 晋升【正派二转】" if GameState.faction != "righteous" else "✓ 已入正派"
+	r_btn.disabled = GameState.level < 35 or GameState.faction == "righteous"
+	r_btn.pressed.connect(func() -> void:
+		if GameState.advance_job2("righteous"):
+			job2_requested.emit("righteous")
 			JianghuAudio.play_level_up()
 			_open_master_modal()
-		)
-		_modal_body.add_child(boost_btn)
+	)
+	fac_row.add_child(r_btn)
+
+	var e_btn: Button = Button.new()
+	e_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	e_btn.text = "★ 晋升【邪派二转】" if GameState.faction != "evil" else "✓ 已入邪派"
+	e_btn.disabled = GameState.level < 35 or GameState.faction == "evil"
+	e_btn.pressed.connect(func() -> void:
+		if GameState.advance_job2("evil"):
+			job2_requested.emit("evil")
+			JianghuAudio.play_level_up()
+			_open_master_modal()
+	)
+	fac_row.add_child(e_btn)
+
+	_add_modal_label("— 演武试炼（快速体验一转 / 正邪二转与镇派大招）—", Color(0.75, 0.95, 1.0))
+	var sim_row: HBoxContainer = HBoxContainer.new()
+	_modal_body.add_child(sim_row)
+	var b_r45: Button = Button.new()
+	b_r45.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_r45.text = "直达 Lv.45 正派"
+	b_r45.pressed.connect(func() -> void:
+		GameState.level = maxi(GameState.level, 45)
+		GameState.advance_job2("righteous")
+		job2_requested.emit("righteous")
+		JianghuAudio.play_level_up()
+		_open_master_modal()
+	)
+	sim_row.add_child(b_r45)
+
+	var b_e45: Button = Button.new()
+	b_e45.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_e45.text = "直达 Lv.45 邪派"
+	b_e45.pressed.connect(func() -> void:
+		GameState.level = maxi(GameState.level, 45)
+		GameState.advance_job2("evil")
+		job2_requested.emit("evil")
+		JianghuAudio.play_level_up()
+		_open_master_modal()
+	)
+	sim_row.add_child(b_e45)
 
 
 func _open_inn_modal() -> void:

@@ -47,6 +47,7 @@ func _ready() -> void:
 	hud.hotbar_triggered.connect(_on_hotbar_triggered)
 	hud.quick_enhance_requested.connect(_on_enhance_effect)
 	hud.job1_requested.connect(_on_job1_effect)
+	hud.job2_requested.connect(_on_job2_effect)
 
 
 func _register_inputs() -> void:
@@ -59,6 +60,8 @@ func _register_inputs() -> void:
 	_ensure_key("basic_attack", [KEY_J])
 	_ensure_key("target_next", [KEY_TAB])
 	_ensure_key("toggle_panel", [KEY_C])
+	_ensure_key("toggle_qigong", [KEY_K])
+	_ensure_key("toggle_meditate", [KEY_Z])
 	_ensure_key("close_modal", [KEY_ESCAPE])
 
 	var f_keys: Array[int] = [KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10]
@@ -91,6 +94,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("basic_attack"):
 		combat_system.cast_basic_attack()
 		return
+	if event.is_action_pressed("toggle_meditate"):
+		player.toggle_meditate()
+		return
+	if event.is_action_pressed("toggle_qigong"):
+		if hud != null:
+			hud.open_qigong_modal()
+		return
 	if event.is_action_pressed("toggle_panel"):
 		if hud != null:
 			if hud.is_modal_open():
@@ -114,9 +124,9 @@ func _handle_world_left_click(screen_pos: Vector2) -> void:
 	var cam: Camera3D = orbit_camera.camera
 	var from: Vector3 = cam.project_ray_origin(screen_pos)
 	var to: Vector3 = from + cam.project_ray_normal(screen_pos) * 180.0
-	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var space_state: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to)
-	var hit: Dictionary = space.intersect_ray(q)
+	var hit: Dictionary = space_state.intersect_ray(q)
 	if hit.is_empty():
 		return
 	var collider: Object = hit.get("collider")
@@ -157,39 +167,26 @@ func _try_interact_nearest_npc() -> void:
 
 func _on_hotbar_triggered(slot_num: int) -> void:
 	match slot_num:
-		1, 2, 3:
+		1, 2, 3, 4, 5:
 			combat_system.cast_skill_slot(slot_num)
-		4:
+		6:
 			player.toggle_qinggong()
-		5:
+		7:
 			if GameState.trigger_rage_burst():
 				vfx_factory.spawn_rage_burst(player.global_position)
 				JianghuAudio.play_level_up()
 				orbit_camera.add_trauma(0.45)
-		6:
+		8:
 			if GameState.use_hp_potion():
 				JianghuAudio.play_potion()
 				vfx_factory.spawn_floating_number(player.global_position, "+气血", Color(1.0, 0.55, 0.65), false)
-		7:
+		9:
 			if GameState.use_mp_potion():
 				JianghuAudio.play_potion()
 				vfx_factory.spawn_floating_number(player.global_position, "+内力", Color(0.45, 0.85, 1.0), false)
-		8:
-			player.toggle_meditate()
-		9:
-			var cur_idx: int = 0
-			for idx: int in range(GameState.classes_data.size()):
-				if str(GameState.classes_data[idx].get("id", "")) == GameState.class_id:
-					cur_idx = idx
-					break
-			var next_idx: int = (cur_idx + 1) % maxi(1, GameState.classes_data.size())
-			GameState.switch_class(str(GameState.classes_data[next_idx].get("id", "sword")))
 		10:
 			if hud != null:
-				if hud.is_modal_open():
-					hud.close_modal()
-				else:
-					hud.open_character_modal()
+				hud.open_qigong_modal()
 
 
 func _on_enhance_effect(lvl: int) -> void:
@@ -201,3 +198,12 @@ func _on_job1_effect() -> void:
 	vfx_factory.spawn_level_up_pillar(player.global_position, true)
 	vfx_factory.spawn_floating_number(player.global_position, "★ 一转成功!", Color(1.0, 0.90, 0.30), true)
 	orbit_camera.add_trauma(0.55)
+
+
+func _on_job2_effect(faction_id: String) -> void:
+	vfx_factory.spawn_job2_ascension(player.global_position, faction_id)
+	var is_evil: bool = faction_id == "evil"
+	var txt: String = "★ 邪派二转成功!" if is_evil else "★ 正派二转成功!"
+	var col: Color = Color(1.0, 0.32, 0.52) if is_evil else Color(0.42, 0.96, 1.0)
+	vfx_factory.spawn_floating_number(player.global_position, txt, col, true)
+	orbit_camera.add_trauma(0.68)

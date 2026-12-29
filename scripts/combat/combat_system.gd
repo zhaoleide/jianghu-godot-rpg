@@ -2,7 +2,8 @@ class_name CombatSystem
 extends Node3D
 
 ## Manages enemy spawns/respawns, Tab target cycling, skill casting pipeline,
-## multi-hit staggered damage numbers, loot drops, and level-up/job-1 VFX hooks.
+## 30 Qigong passive combat procs (combo, dodge, guard, reflect, super-crit),
+## multi-hit staggered damage numbers, loot drops, and level-up/job VFX hooks.
 
 var player: PlayerController = null
 var vfx: SkillVfxFactory = null
@@ -17,7 +18,25 @@ func setup(player_node: PlayerController, vfx_node: SkillVfxFactory, cam_node: O
 	player = player_node
 	vfx = vfx_node
 	orbit_camera = cam_node
+	if not GameState.defense_proc_triggered.is_connected(_on_defense_proc):
+		GameState.defense_proc_triggered.connect(_on_defense_proc)
 	_spawn_all_zones()
+
+
+func _on_defense_proc(proc_type: String, amount: int, attacker: Node3D) -> void:
+	if player == null or vfx == null:
+		return
+	match proc_type:
+		"dodge":
+			vfx.spawn_floating_number(player.global_position, "百变神行 · 闪避!", Color(0.55, 0.96, 1.0), true)
+		"guard":
+			vfx.spawn_passive_proc(player.global_position, "guard")
+			vfx.spawn_floating_number(player.global_position, "护身罡气 -50%!", Color(0.42, 0.92, 1.0), true)
+		"reflect":
+			vfx.spawn_passive_proc(player.global_position, "reflect")
+			var target_p: Vector3 = attacker.global_position if attacker != null else player.global_position
+			vfx.spawn_floating_number(target_p, "四两千金 反伤 %d!" % amount, Color(1.0, 0.42, 0.25), true)
+			GameState.add_log("触发【四两千金】，反弹 %d 点伤害！" % amount, "#ff8855")
 
 
 func _spawn_all_zones() -> void:
@@ -93,7 +112,6 @@ func _get_effective_target(skill_range: float) -> EnemyActor:
 	var cur: EnemyActor = GameState.current_target as EnemyActor
 	if cur != null and is_instance_valid(cur) and cur.is_alive:
 		return cur
-	# Auto-select nearest living monster within generous range for responsive feel
 	var best: EnemyActor = null
 	var best_d: float = maxf(skill_range + 4.0, 10.0)
 	for e: EnemyActor in enemies:
@@ -112,7 +130,8 @@ func cast_basic_attack() -> bool:
 	if player == null or vfx == null or _basic_attack_cd > 0.0:
 		return false
 	var c: Dictionary = GameState.get_class_data()
-	var atk_range: float = float(c.get("attack_range", 4.5))
+	var bonuses: Dictionary = GameState.get_combat_bonuses()
+	var atk_range: float = float(c.get("attack_range", 4.5)) + float(bonuses.get("range_bonus", 0.0))
 	var target: EnemyActor = _get_effective_target(atk_range)
 	var hit_pos: Vector3 = player.global_position + player.get_facing_forward() * minf(atk_range * 0.7, 3.5)
 	if target != null:
@@ -141,7 +160,15 @@ func cast_basic_attack() -> bool:
 	if target != null and target.is_alive:
 		if target.global_position.distance_to(player.global_position) <= atk_range + 2.5:
 			var hits_arr: Array[EnemyActor] = [target]
-			_apply_hit_wave(hits_arr, 1.0, c2)
+			_apply_hit_wave(hits_arr, 1.0, c2, 0, false)
+			var combo_p: float = float(bonuses.get("combo_chance", 0.0))
+			if combo_p > 0.0 and randf() < combo_p:
+				var extra_hits: int = 2 if GameState.class_id == "sword" else 1
+				vfx.spawn_floating_number(player.global_position + Vector3(0.0, 0.4, 0.0), "连环飞舞!", c1, true)
+				for ci: int in range(extra_hits):
+					var tw: Tween = create_tween()
+					tw.tween_interval(0.11 * float(ci + 1))
+					tw.tween_callback(_apply_hit_wave.bind(hits_arr, 0.78, c1, ci + 1, false))
 			GameState.add_rage(12.0)
 		else:
 			GameState.add_rage(3.0)
@@ -159,14 +186,21 @@ func cast_skill_slot(slot_num: int) -> bool:
 	var sid: String = str(skill.get("id", ""))
 	var sname: String = str(skill.get("name", ""))
 	var job_req: int = int(skill.get("job_req", 0))
+	var lvl_req: int = int(skill.get("level_req", 0))
 	if GameState.job_tier < job_req:
-		GameState.add_log("【%s】需要达到 10 级并找泫勃派门主完成【一转】后解锁！" % sname, "#ffaa66")
+		if job_req >= 2:
+			GameState.add_log("【%s】需要 Lv.35 并找门主完成【正派/邪派二转】后解锁！" % sname, "#ff94ff")
+		else:
+			GameState.add_log("【%s】需要达到 10 级并找泫勃派门主完成【一转】后解锁！" % sname, "#ffaa66")
+		return false
+	if lvl_req > 0 and GameState.level < lvl_req:
+		GameState.add_log("【%s】需要角色达到 Lv.%d 才可施展！" % [sname, lvl_req], "#ffaa66")
 		return false
 	if GameState.skill_cooldowns.has(sid):
 		return false
-	var mp_cost: int = int(skill.get("mp_cost", 10))
+	var mp_cost: int = GameState.get_mp_cost(int(skill.get("mp_cost", 10)))
 	if GameState.mp < mp_cost:
-		GameState.add_log("内力不足，请按 F7(7) 服用野生人参或 F8(8) 打坐运功！", "#7ad8ff")
+		GameState.add_log("内力不足，请按 F9(9) 服用野生人参或按 Z 打坐运功！", "#7ad8ff")
 		return false
 
 	GameState.mp = maxi(0, GameState.mp - mp_cost)
@@ -174,14 +208,14 @@ func cast_skill_slot(slot_num: int) -> bool:
 	GameState.meditating = false
 	GameState.stats_changed.emit()
 
+	var bonuses: Dictionary = GameState.get_combat_bonuses()
 	var vfx_type: String = str(skill.get("vfx_type", "blade_cleave"))
 	var c1: Color = Color.from_string(str(skill.get("primary_color", "#38d8ff")), Color.CYAN)
 	var c2: Color = Color.from_string(str(skill.get("secondary_color", "#ffffff")), Color.WHITE)
 	var heal_pct: float = float(skill.get("heal_pct", 0.0))
 
-	# Support self-heal / shield skill (Doctor F2)
 	if heal_pct > 0.0:
-		var heal_amt: int = int(round(float(GameState.max_hp) * heal_pct))
+		var heal_amt: int = int(round(float(GameState.max_hp) * heal_pct * float(bonuses.get("heal_mult", 1.0))))
 		GameState.hp = mini(GameState.max_hp, GameState.hp + heal_amt)
 		GameState.shield_timer = 8.0
 		GameState.stats_changed.emit()
@@ -192,7 +226,7 @@ func cast_skill_slot(slot_num: int) -> bool:
 		GameState.add_log("施展【%s】，回复 %d 气血并凝聚青莲护体！" % [sname, heal_amt], "#6effc8")
 		return true
 
-	var s_range: float = float(skill.get("range", 6.0))
+	var s_range: float = float(skill.get("range", 6.0)) + float(bonuses.get("range_bonus", 0.0))
 	var aoe_r: float = float(skill.get("aoe_radius", 4.0))
 	var hits: int = maxi(1, int(skill.get("hits", 1)))
 	var dmg_mult: float = float(skill.get("damage_mult", 1.2))
@@ -208,9 +242,8 @@ func cast_skill_slot(slot_num: int) -> bool:
 	vfx.spawn_skill_vfx(vfx_type, player.global_position, cast_target_pos, player.get_facing_forward(), c1, c2)
 	_play_class_sfx()
 	if orbit_camera != null:
-		orbit_camera.add_trauma(0.26 if hits >= 4 else 0.14)
+		orbit_camera.add_trauma(0.34 if hits >= 6 else (0.24 if hits >= 4 else 0.14))
 
-	# Collect targets inside skill impact AoE
 	var impacted: Array[EnemyActor] = []
 	for e: EnemyActor in enemies:
 		if not is_instance_valid(e) or not e.is_alive:
@@ -229,28 +262,45 @@ func cast_skill_slot(slot_num: int) -> bool:
 	GameState.add_log("施展武功【%s】%s" % [sname, hit_note], "#8ef2ff")
 
 	for h_idx: int in range(hits):
-		var delay: float = float(h_idx) * 0.085
+		var delay: float = float(h_idx) * 0.08
 		if delay <= 0.0:
-			_apply_hit_wave(impacted, dmg_mult, c2, h_idx)
+			_apply_hit_wave(impacted, dmg_mult, c2, h_idx, true)
 		else:
 			var tw: Tween = create_tween()
 			tw.tween_interval(delay)
-			tw.tween_callback(_apply_hit_wave.bind(impacted, dmg_mult, c2, h_idx))
+			tw.tween_callback(_apply_hit_wave.bind(impacted, dmg_mult, c2, h_idx, true))
 	return true
 
 
-func _apply_hit_wave(targets: Array[EnemyActor], dmg_mult: float, accent: Color, hit_index: int = 0) -> void:
-	var base_atk: float = float(GameState.get_atk()) * dmg_mult
+func _apply_hit_wave(
+	targets: Array[EnemyActor],
+	dmg_mult: float,
+	accent: Color,
+	hit_index: int = 0,
+	is_skill: bool = true
+) -> void:
+	var bonuses: Dictionary = GameState.get_combat_bonuses()
+	var skill_bonus: float = float(bonuses.get("skill_dmg_mult", 1.0)) if is_skill else 1.0
+	var base_atk: float = float(GameState.get_atk()) * dmg_mult * skill_bonus
+	var min_floor: float = float(bonuses.get("min_floor", 0.90))
+	var crit_p: float = float(bonuses.get("crit_chance", 0.20))
+	var crit_m: float = float(bonuses.get("crit_mult", 1.55))
+	var super_p: float = float(bonuses.get("super_crit", 0.0))
+
 	for e: EnemyActor in targets:
 		if not is_instance_valid(e) or not e.is_alive:
 			continue
-		var is_crit: bool = randf() < (0.34 if GameState.rage_burst_timer > 0.0 else 0.22)
-		var variance: float = randf_range(0.90, 1.12)
-		var dmg: int = maxi(10, int(round(base_atk * variance * (1.55 if is_crit else 1.0))))
+		var is_super: bool = super_p > 0.0 and randf() < super_p
+		var is_crit: bool = is_super or (randf() < crit_p)
+		var variance: float = randf_range(min_floor, 1.12)
+		var mult: float = 2.30 if is_super else (crit_m if is_crit else 1.0)
+		var dmg: int = maxi(10, int(round(base_atk * variance * mult)))
 		e.apply_damage(dmg)
 		if vfx != null:
-			var pop_col: Color = Color(1.0, 0.88, 0.22) if is_crit else accent.lerp(Color.WHITE, 0.45)
-			var txt: String = ("暴击 %d!" % dmg) if is_crit else ("%d" % dmg)
+			var pop_col: Color = Color(1.0, 0.30, 0.25) if is_super else (
+				Color(1.0, 0.88, 0.22) if is_crit else accent.lerp(Color.WHITE, 0.45)
+			)
+			var txt: String = ("超必杀 %d!" % dmg) if is_super else (("暴击 %d!" % dmg) if is_crit else ("%d" % dmg))
 			vfx.spawn_floating_number(e.global_position, txt, pop_col, is_crit, hit_index)
 
 

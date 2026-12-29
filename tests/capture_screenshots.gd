@@ -158,5 +158,37 @@ func _run_captures() -> void:
 	await _wait_frames(3)
 	await _save_shot("07_hero_jinxiangyu_closeup.png")
 
+	# Shot 8: Lv.45 Evil Job-2 Crimson-Violet Ultimate (血影魔剑·万煞归宗) vs Bandit Boss!
+	gs.set("level", 45)
+	gs.call("advance_job2", "evil")
+	gs.call("switch_class", "sword")
+	gs.call("allocate_qigong", "sword_changhong", 15)
+	gs.call("allocate_qigong", "sword_lianhuan", 15)
+	gs.call("allocate_qigong", "sword_hushen", 10)
+	gs.set("mp", int(gs.get("max_mp")))
+	(gs.get("skill_cooldowns") as Dictionary).clear()
+	boss_mob.call("respawn")
+	boss_mob.set("hp", 9000)
+	boss_mob.set("max_hp", 9000)
+	player.global_position = boss_mob.global_position + Vector3(-3.6, 0.0, -5.0)
+	player.global_position.y = boss_mob.global_position.y
+	cs.call("select_enemy", boss_mob)
+	cam.call("set_view", 140.0, -21.0, 12.8)
+	await _wait_frames(2)
+	cs.call("cast_skill_slot", 5)
+	await _wait_frames(1)
+	await _save_shot("08_job2_evil_sword_ult.png")
+
+	# Shot 9: Qigong Allocation Panel (K key) open cleanly in sunlit Xuanbo courtyard!
+	for ch: Node in vfx.get_children():
+		ch.queue_free()
+	cs.call("select_enemy", null)
+	player.global_position = Vector3(0.0, 0.0, 6.0)
+	player.call("face_toward_world_pos", Vector3(0.0, 0.0, -21.0))
+	cam.call("set_view", 14.0, -14.0, 11.5)
+	hud.call("open_qigong_modal")
+	await _wait_frames(2)
+	await _save_shot("09_qigong_panel_ui.png")
+
 	print("ALL_SHOTS_DONE")
 	quit(0)

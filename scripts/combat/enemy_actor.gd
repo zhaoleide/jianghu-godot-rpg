@@ -229,7 +229,7 @@ func _process(delta: float) -> void:
 				_attack_cd = 1.65
 				_attack_anim = 0.55
 				_play_clip(_clip_attack, 1.2)
-				GameState.take_damage(atk)
+				GameState.take_damage(atk, self)
 		else:
 			moving = _patrol_idle(delta)
 	else:

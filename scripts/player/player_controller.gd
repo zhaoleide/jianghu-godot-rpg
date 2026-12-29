@@ -12,6 +12,7 @@ var weapon_glow: WeaponGlowController = WeaponGlowController.new()
 var weapon_trail: WeaponTrail3D = WeaponTrail3D.new()
 var current_weapon_node: Node3D = null
 var _rage_aura_ring: MeshInstance3D = null
+var _faction_aura_ring: MeshInstance3D = null
 var _qinggong_particles: CPUParticles3D = null
 var _anim_player: AnimationPlayer = null
 var _clip_idle: String = ""
@@ -39,6 +40,8 @@ func _ready() -> void:
 	GameState.class_changed.connect(_on_class_changed)
 	GameState.enhance_changed.connect(_on_enhance_changed)
 	GameState.cloak_changed.connect(_on_cloak_changed)
+	GameState.faction_changed.connect(func(_f: String) -> void: _refresh_faction_aura())
+	GameState.job_changed.connect(func(_j: int) -> void: _refresh_faction_aura())
 
 
 func _setup_collision() -> void:
@@ -95,8 +98,9 @@ func _setup_auras() -> void:
 	var plane: PlaneMesh = PlaneMesh.new()
 	plane.size = Vector2(4.2, 4.2)
 	_rage_aura_ring.mesh = plane
+	var rune_shader: Shader = load("res://shaders/vfx_rune_tex.gdshader") as Shader
 	var r_mat: ShaderMaterial = ShaderMaterial.new()
-	r_mat.shader = load("res://shaders/vfx_rune_tex.gdshader") as Shader
+	r_mat.shader = rune_shader
 	var btex: Texture2D = load("res://assets/textures/vfx/vfx_bagua_array.png") as Texture2D
 	if btex != null:
 		r_mat.set_shader_parameter("rune_tex", btex)
@@ -139,6 +143,47 @@ func _setup_auras() -> void:
 	_qinggong_particles.mesh = q
 	_qinggong_particles.emitting = false
 	add_child(_qinggong_particles)
+
+	_faction_aura_ring = MeshInstance3D.new()
+	var fplane: PlaneMesh = PlaneMesh.new()
+	fplane.size = Vector2(2.8, 2.8)
+	_faction_aura_ring.mesh = fplane
+	var fmat: ShaderMaterial = ShaderMaterial.new()
+	fmat.shader = rune_shader
+	fmat.set_shader_parameter("progress", 0.45)
+	fmat.set_shader_parameter("intensity", 1.35)
+	fmat.set_shader_parameter("spin_speed", 0.55)
+	_faction_aura_ring.material_override = fmat
+	_faction_aura_ring.position = Vector3(0.0, 0.08, 0.0)
+	_faction_aura_ring.visible = false
+	add_child(_faction_aura_ring)
+	_refresh_faction_aura()
+
+
+func _refresh_faction_aura() -> void:
+	if _faction_aura_ring == null:
+		return
+	var active: bool = GameState.job_tier >= 2 and (GameState.faction == "righteous" or GameState.faction == "evil")
+	_faction_aura_ring.visible = active
+	if not active:
+		return
+	var fmat: ShaderMaterial = _faction_aura_ring.material_override as ShaderMaterial
+	if fmat == null:
+		return
+	var is_evil: bool = GameState.faction == "evil"
+	var tpath: String = (
+		"res://assets/textures/vfx/vfx_bagua_array.png" if is_evil else "res://assets/textures/vfx/vfx_lotus_array.png"
+	)
+	var tex: Texture2D = load(tpath) as Texture2D
+	if tex != null:
+		fmat.set_shader_parameter("rune_tex", tex)
+		fmat.set_shader_parameter("use_rune_tex", true)
+	fmat.set_shader_parameter(
+		"primary_color", Color(0.95, 0.14, 0.34) if is_evil else Color(0.28, 0.94, 1.0)
+	)
+	fmat.set_shader_parameter(
+		"secondary_color", Color(0.68, 0.22, 1.0) if is_evil else Color(1.0, 0.88, 0.34)
+	)
 
 
 func _equip_class_weapon() -> void:

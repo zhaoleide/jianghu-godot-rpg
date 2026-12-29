@@ -29,14 +29,17 @@ func _run_tests() -> void:
 		quit(1)
 		return
 
-	# 1. Verify all 5 classes and 15 skills
+	# 1. Verify all 5 classes, 30 Qigong passives, and 35 active skills
 	var classes: Array = gs.get("classes_data") as Array
 	_assert_true(classes.size() == 5, "Expected 5 classes, got %d" % classes.size())
 	var total_skills: int = 0
+	var total_qigong: int = 0
 	for c: Variant in classes:
 		if c is Dictionary:
 			total_skills += ((c as Dictionary).get("skills", []) as Array).size()
-	_assert_true(total_skills == 15, "Expected 15 skills (5x3), got %d" % total_skills)
+			total_qigong += ((c as Dictionary).get("qigong", []) as Array).size()
+	_assert_true(total_skills == 35, "Expected 35 skills (5x7), got %d" % total_skills)
+	_assert_true(total_qigong == 30, "Expected 30 Qigong passives (5x6), got %d" % total_qigong)
 
 	# 2. Verify all Phase 2 bundled GLB assets load cleanly through AssetSlots
 	var required_glbs: Array[String] = [
@@ -174,16 +177,45 @@ func _run_tests() -> void:
 	gs.call("add_exp_and_loot", 500, 300, true, true)
 	_assert_true(int(gs.get("kills_total")) == kills_before + 1, "kills_total did not increment")
 
-	# 10. Verify NPC modal opening
+	# 10. Verify NPC & Qigong modal opening
 	hud.call("open_npc_modal", "daojianxiao")
 	_assert_true(bool(hud.call("is_modal_open")), "Daojianxiao modal failed to open")
 	hud.call("close_modal")
 	_assert_true(not bool(hud.call("is_modal_open")), "Modal failed to close")
 
+	# 11. Verify Lv.45 Job-2 Righteous & Evil factions, Qigong allocation, and F4/F5 casting
+	gs.set("level", 45)
+	gs.call("recalc_stats", true)
+	for fac: String in ["righteous", "evil"]:
+		_assert_true(bool(gs.call("advance_job2", fac)), "Job-2 advance failed for " + fac)
+		_assert_true(str(gs.get("faction")) == fac, "Faction mismatch for " + fac)
+		for cid: String in ["blade", "sword", "spear", "bow", "doctor"]:
+			gs.call("switch_class", cid)
+			target_enemy.call("respawn")
+			cs.call("select_enemy", target_enemy)
+			for slot_num: int in [4, 5]:
+				gs.set("mp", int(gs.get("max_mp")))
+				(gs.get("skill_cooldowns") as Dictionary).clear()
+				var ok_j2: bool = bool(cs.call("cast_skill_slot", slot_num))
+				_assert_true(ok_j2, "Job-2 skill failed for %s (%s) slot %d" % [cid, fac, slot_num])
+				await process_frame
+
+	gs.call("switch_class", "blade")
+	var atk_before_qg: int = int(gs.call("get_atk"))
+	_assert_true(bool(gs.call("allocate_qigong", "blade_lipi", 10)), "Failed to allocate blade_lipi")
+	_assert_true(bool(gs.call("allocate_qigong", "blade_siliang", 10)), "Failed to allocate Job-2 qigong blade_siliang")
+	_assert_true(int(gs.call("get_atk")) > atk_before_qg, "blade_lipi did not increase ATK")
+	hud.call("open_qigong_modal")
+	_assert_true(bool(hud.call("is_modal_open")), "Qigong modal failed to open")
+	hud.call("close_modal")
+	gs.call("reset_class_qigong")
+	_assert_true(int(gs.call("get_spent_qigong_points")) == 0, "Qigong reset failed")
+
 	var summary: Dictionary = {
 		"ok": _errors.is_empty(),
 		"errors": _errors.size(),
 		"classes": classes.size(),
+		"qigong": total_qigong,
 		"skills": total_skills,
 		"enemies": enemies_arr.size(),
 		"npcs": (wb.get("npc_nodes") as Dictionary).size(),
