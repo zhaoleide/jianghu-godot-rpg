@@ -758,3 +758,27 @@ func _spawn_spark_burst(origin: Vector3, primary: Color, secondary: Color, amoun
 	var tw: Tween = p.create_tween()
 	tw.tween_interval(0.95)
 	tw.tween_callback(p.queue_free)
+
+
+func spawn_charge_up(caster_pos: Vector3, primary: Color, secondary: Color, heavy: bool = false) -> void:
+	var scale_r: float = 4.6 if heavy else 2.8
+	_spawn_rune_circle(caster_pos, scale_r, "lotus", primary, secondary, 0.42 if heavy else 0.28, 2.4)
+	_spawn_flash_light(caster_pos + Vector3(0.0, 1.4, 0.0), primary, 4.2 if heavy else 2.6, 8.5, 0.26)
+	_spawn_spark_burst(caster_pos + Vector3(0.0, 1.15, 0.0), primary, Color.WHITE, 26 if heavy else 14, 4.5)
+
+
+func spawn_hit_impact(hit_pos: Vector3, primary: Color, secondary: Color, is_crit: bool = false) -> void:
+	var center: Vector3 = hit_pos + Vector3(0.0, 1.05, 0.0)
+	var yaw: float = randf() * TAU
+	_spawn_crescent(
+		center, yaw, 1.35 if is_crit else 0.92, primary, Color.WHITE,
+		{"tilt": randf_range(-0.85, 0.85), "dur": 0.24}
+	)
+	if is_crit:
+		_spawn_crescent(
+			center, yaw + 1.57, 1.55, secondary, Color.WHITE,
+			{"tilt": randf_range(-0.85, 0.85), "dur": 0.26}
+		)
+		_spawn_shockwave_dome(center, 1.25, primary, Color.WHITE, 0.26)
+	_spawn_flash_light(center, secondary if is_crit else primary, 4.5 if is_crit else 2.8, 7.5, 0.18)
+	_spawn_spark_burst(center, primary, Color.WHITE, 30 if is_crit else 16, 8.8 if is_crit else 6.2)

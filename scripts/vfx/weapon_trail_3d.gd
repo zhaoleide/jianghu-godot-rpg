@@ -8,8 +8,8 @@ const ENERGY_SHADER_PATH: String = "res://shaders/vfx_energy_mesh.gdshader"
 const SLASH_MASK_PATH: String = "res://assets/textures/vfx/vfx_slash_brush.png"
 
 var emitting: bool = false
-var max_points: int = 16
-var point_lifetime: float = 0.22
+var max_points: int = 28
+var point_lifetime: float = 0.28
 var primary_color: Color = Color(0.22, 0.86, 1.0)
 var secondary_color: Color = Color(1.0, 0.98, 0.86)
 
@@ -32,16 +32,16 @@ func _ready() -> void:
 
 	_material = ShaderMaterial.new()
 	_material.shader = load(ENERGY_SHADER_PATH) as Shader
-	var tex: Texture2D = load(SLASH_MASK_PATH) as Texture2D
-	if tex != null:
-		_material.set_shader_parameter("mask_tex", tex)
-		_material.set_shader_parameter("use_mask_tex", true)
+	_material.set_shader_parameter("use_mask_tex", false)
+	_material.set_shader_parameter("uv_scale", Vector2(1.4, 1.0))
+	_material.set_shader_parameter("uv_scroll", Vector2(-3.2, 0.0))
+	_material.set_shader_parameter("uv_scroll_2", Vector2(-5.4, 0.4))
 	_material.set_shader_parameter("primary_color", primary_color)
 	_material.set_shader_parameter("secondary_color", secondary_color)
-	_material.set_shader_parameter("progress", 0.48)
-	_material.set_shader_parameter("intensity", 2.35)
-	_material.set_shader_parameter("edge_softness", 0.08)
-	_material.set_shader_parameter("alpha_boost", 1.25)
+	_material.set_shader_parameter("progress", 0.5)
+	_material.set_shader_parameter("intensity", 3.6)
+	_material.set_shader_parameter("edge_softness", 0.05)
+	_material.set_shader_parameter("alpha_boost", 1.95)
 	_mesh_instance.material_override = _material
 	add_child(_mesh_instance)
 
@@ -51,15 +51,15 @@ func attach_to_weapon(weapon_node: Node3D) -> void:
 	_samples.clear()
 	if weapon_node == null:
 		return
-	var span_y: float = 1.25
+	var span_y: float = 1.45
 	var box_data: Dictionary = _get_local_height_range(weapon_node)
 	var min_y: float = float(box_data["min_y"])
 	var max_y: float = float(box_data["max_y"])
 	if max_y - min_y > 0.25:
-		span_y = max_y
-		min_y = maxf(0.18, min_y + 0.15)
+		span_y = max_y + 0.22
+		min_y = maxf(0.10, min_y + 0.20)
 	else:
-		min_y = 0.25
+		min_y = 0.20
 
 	_base_marker = Node3D.new()
 	_base_marker.name = "TrailBase"

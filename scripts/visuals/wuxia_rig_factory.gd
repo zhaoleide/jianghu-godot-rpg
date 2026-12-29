@@ -101,6 +101,63 @@ static func _attach_bone_prop(
 	return pivot
 
 
+static var _contact_shadow_tex: GradientTexture2D = null
+
+
+static func configure_animation_loops(anim: AnimationPlayer, loop_keywords: Array[String]) -> void:
+	if anim == null:
+		return
+	for raw_name: String in anim.get_animation_list():
+		var a: Animation = anim.get_animation(raw_name)
+		if a == null:
+			continue
+		var low: String = raw_name.to_lower()
+		var is_oneshot: bool = (
+			"attack" in low or "death" in low or "hit" in low or "combo" in low
+			or "slash" in low or "dash" in low or "roll" in low or "cast" in low
+			or "jump_start" in low or "kick" in low or "headbutt" in low
+		)
+		var should_loop: bool = false
+		if not is_oneshot:
+			for kw: String in loop_keywords:
+				if kw in low:
+					should_loop = true
+					break
+		a.loop_mode = Animation.LOOP_LINEAR if should_loop else Animation.LOOP_NONE
+
+
+static func attach_contact_shadow(parent: Node3D, radius: float = 0.65, opacity: float = 0.44) -> MeshInstance3D:
+	if _contact_shadow_tex == null:
+		var g: Gradient = Gradient.new()
+		g.colors = PackedColorArray([Color(0.03, 0.05, 0.08, 1.0), Color(0.03, 0.05, 0.08, 0.55), Color(0.0, 0.0, 0.0, 0.0)])
+		g.offsets = PackedFloat32Array([0.0, 0.52, 1.0])
+		_contact_shadow_tex = GradientTexture2D.new()
+		_contact_shadow_tex.gradient = g
+		_contact_shadow_tex.fill = GradientTexture2D.FILL_RADIAL
+		_contact_shadow_tex.fill_from = Vector2(0.5, 0.5)
+		_contact_shadow_tex.fill_to = Vector2(0.5, 0.0)
+		_contact_shadow_tex.width = 64
+		_contact_shadow_tex.height = 64
+
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = "ContactShadow"
+	var pm: PlaneMesh = PlaneMesh.new()
+	pm.size = Vector2(radius * 2.0, radius * 2.0)
+	mi.mesh = pm
+	var sm: StandardMaterial3D = StandardMaterial3D.new()
+	sm.albedo_texture = _contact_shadow_tex
+	sm.albedo_color = Color(1.0, 1.0, 1.0, opacity)
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	sm.render_priority = -2
+	mi.material_override = sm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(0.0, 0.035, 0.0)
+	parent.add_child(mi)
+	return mi
+
+
 static func build_humanoid_rig(
 	slot_id: String,
 	robe_color: Color,
@@ -117,9 +174,15 @@ static func build_humanoid_rig(
 	if custom != null:
 		root.add_child(custom)
 		_style_anime_materials(custom)
+		attach_contact_shadow(root, 0.62, 0.44)
 		var skel: Skeleton3D = find_first_node(custom, "Skeleton3D") as Skeleton3D
 		var anim: AnimationPlayer = find_first_node(custom, "AnimationPlayer") as AnimationPlayer
+		configure_animation_loops(
+			anim, ["idle", "jog", "sprint", "walk", "run", "sit", "talk", "ninjajump", "jump"]
+		)
 		var hand_bone: String = find_bone_name(skel, ["r_hand", "middlehand", "hand", "wrist"], "r")
+		if hand_bone.is_empty() and skel != null and skel.find_bone("J_Bip_R_Hand") >= 0:
+			hand_bone = "J_Bip_R_Hand"
 		var chest_bone: String = find_bone_name(skel, ["upperchest", "chest", "torso", "spine"])
 		var head_bone: String = find_bone_name(skel, ["head"])
 
@@ -127,12 +190,27 @@ static func build_humanoid_rig(
 		if skel != null and absf(custom.scale.x) > 0.0001:
 			bone_scale_comp = 1.0 / (custom.scale.x * maxf(skel.scale.x, 0.01))
 
-		var custom_sock: Node3D = Node3D.new()
-		custom_sock.name = "WeaponSocket"
-		custom_sock.position = Vector3(-0.30, target_height * 0.50, 0.22)
-		custom_sock.rotation_degrees = Vector3(44.0, -14.0, 20.0)
-		custom_sock.scale = Vector3.ONE * 1.05
-		root.add_child(custom_sock)
+		# Real BoneAttachment3D gripping the weapon hilt directly inside J_Bip_R_Hand palm!
+		var custom_sock: Node3D = null
+		var weapon_is_bone_bound: bool = false
+		if skel != null and not hand_bone.is_empty():
+			custom_sock = _attach_bone_prop(
+				skel,
+				hand_bone,
+				null,
+				Vector3(0.082, -0.014, 0.008),
+				Vector3(-90.0, 0.0, 0.0),
+				Vector3.ONE * bone_scale_comp * 0.92
+			)
+			if custom_sock != null:
+				custom_sock.name = "WeaponSocket"
+				weapon_is_bone_bound = true
+		if custom_sock == null:
+			custom_sock = Node3D.new()
+			custom_sock.name = "WeaponSocket"
+			custom_sock.position = Vector3(-0.30, target_height * 0.50, 0.22)
+			custom_sock.rotation_degrees = Vector3(44.0, -14.0, 20.0)
+			root.add_child(custom_sock)
 
 		var cloak_pivot: Node3D = null
 		var cloak_mesh_node: MeshInstance3D = find_mesh_by_substr(custom, "WuxiaCloak")
@@ -140,12 +218,22 @@ static func build_humanoid_rig(
 		if has_cloak and cloak_mesh_node == null:
 			var cloak_scene: Node3D = AssetSlots.try_load_slot("props/prop_wuxia_cloak", 0.94, 0)
 			if cloak_scene != null:
-				cloak_pivot = Node3D.new()
+				if skel != null and not chest_bone.is_empty():
+					cloak_pivot = _attach_bone_prop(
+						skel,
+						chest_bone,
+						cloak_scene,
+						Vector3(0.0, 0.12, -0.11),
+						Vector3(6.0, 0.0, 0.0),
+						Vector3.ONE * bone_scale_comp
+					)
+				if cloak_pivot == null:
+					cloak_pivot = Node3D.new()
+					cloak_pivot.position = Vector3(0.0, target_height * 0.76, -0.10)
+					cloak_pivot.rotation_degrees = Vector3(5.0, 0.0, 0.0)
+					cloak_pivot.add_child(cloak_scene)
+					root.add_child(cloak_pivot)
 				cloak_pivot.name = "CloakPivot"
-				cloak_pivot.position = Vector3(0.0, target_height * 0.76, -0.10)
-				cloak_pivot.rotation_degrees = Vector3(5.0, 0.0, 0.0)
-				cloak_pivot.add_child(cloak_scene)
-				root.add_child(cloak_pivot)
 				cloak_mesh_node = find_mesh_by_substr(cloak_scene, "WuxiaCloak")
 				cloak_trim_node = find_mesh_by_substr(cloak_scene, "WuxiaCloakTrim")
 				_set_unique_cloak_mats(cloak_mesh_node, cloak_trim_node, cloak_color, trim_color)
@@ -154,6 +242,7 @@ static func build_humanoid_rig(
 			"root": root,
 			"body_root": custom,
 			"weapon_socket": custom_sock,
+			"weapon_bone_bound": weapon_is_bone_bound,
 			"cloak_pivot": cloak_pivot,
 			"cloak_mesh": cloak_mesh_node,
 			"cloak_trim": cloak_trim_node,
@@ -334,11 +423,13 @@ static func build_monster_rig(
 	var custom: Node3D = AssetSlots.try_load_slot(slot_id, target_h, 1)
 	if custom != null:
 		root.add_child(custom)
+		attach_contact_shadow(root, 1.15 if boss_flag else clampf(0.75 * scale_val, 0.55, 1.25), 0.48)
 		if not tint_hex.is_empty():
 			var tcol: Color = Color.from_string(tint_hex, Color.WHITE)
 			_tint_monster_recursive(custom, tcol, boss_flag)
 		var anim: AnimationPlayer = find_first_node(custom, "AnimationPlayer") as AnimationPlayer
 		var skel: Skeleton3D = find_first_node(custom, "Skeleton3D") as Skeleton3D
+		configure_animation_loops(anim, ["idle", "walk", "walking", "gallop", "run", "frog_jump", "eating"])
 		if boss_flag:
 			var axe: Node3D = AssetSlots.try_load_slot("props/prop_boss_axe", 1.55, 0)
 			if axe != null:

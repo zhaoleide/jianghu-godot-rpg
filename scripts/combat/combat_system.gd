@@ -13,6 +13,8 @@ var loot_drops: Array[LootDrop3D] = []
 var _respawn_timers: Dictionary = {}
 var _target_cycle_idx: int = 0
 var _basic_attack_cd: float = 0.0
+var _basic_combo_step: int = 0
+var _basic_combo_reset: float = 0.0
 
 
 func setup(player_node: PlayerController, vfx_node: SkillVfxFactory, cam_node: OrbitCamera) -> void:
@@ -83,6 +85,10 @@ func spawn_enemy(data: Dictionary, pos: Vector3) -> EnemyActor:
 func _process(delta: float) -> void:
 	if _basic_attack_cd > 0.0:
 		_basic_attack_cd = maxf(0.0, _basic_attack_cd - delta)
+	if _basic_combo_reset > 0.0:
+		_basic_combo_reset = maxf(0.0, _basic_combo_reset - delta)
+		if _basic_combo_reset <= 0.0:
+			_basic_combo_step = 0
 	var expired: Array[EnemyActor] = []
 	for key: Variant in _respawn_timers.keys():
 		var e: EnemyActor = key as EnemyActor
@@ -159,9 +165,18 @@ func cast_basic_attack() -> bool:
 		player.face_toward_world_pos(target.global_position)
 		hit_pos = target.global_position
 
-	_basic_attack_cd = 0.45
+	# 3-hit rhythmic martial-arts combo: Combo_A -> Combo_B -> Slash finisher!
+	var step: int = _basic_combo_step
+	_basic_combo_step = (_basic_combo_step + 1) % 3
+	_basic_combo_reset = 1.4
+	_basic_attack_cd = 0.36 if step < 2 else 0.48
 	GameState.meditating = false
-	player.trigger_attack_animation(0.32)
+
+	var is_ranged: bool = GameState.class_id in ["bow", "doctor"]
+	var clip_names: Array[String] = ["combo_a", "combo_b", "slash"]
+	var clip_pick: String = "cast_spell" if is_ranged else clip_names[step]
+	var lunge_val: float = 0.0 if is_ranged else (4.2 if step == 0 else (5.0 if step == 1 else 6.8))
+	player.play_combat_action(clip_pick, 0.42 if step < 2 else 0.56, 1.55, lunge_val, 0.0, not is_ranged)
 
 	var c1: Color = Color.from_string(str(c.get("primary_color", "#38d8ff")), Color.CYAN)
 	var c2: Color = Color.from_string(str(c.get("secondary_color", "#ffffff")), Color.WHITE)
@@ -175,27 +190,56 @@ func cast_basic_attack() -> bool:
 			basic_vfx = "sword_wave"
 		"spear":
 			basic_vfx = "spear_dragon_thrust"
-	vfx.spawn_skill_vfx(basic_vfx, player.global_position, hit_pos, player.get_facing_forward(), c1, c2)
 	_play_class_sfx()
 
-	if target != null and target.is_alive:
-		if target.global_position.distance_to(player.global_position) <= atk_range + 2.5:
-			var hits_arr: Array[EnemyActor] = [target]
-			_apply_hit_wave(hits_arr, 1.0, c2, 0, false)
-			var combo_p: float = float(bonuses.get("combo_chance", 0.0))
-			if combo_p > 0.0 and randf() < combo_p:
-				var extra_hits: int = 2 if GameState.class_id == "sword" else 1
-				vfx.spawn_floating_number(player.global_position + Vector3(0.0, 0.4, 0.0), "连环飞舞!", c1, true)
-				for ci: int in range(extra_hits):
-					var tw: Tween = create_tween()
-					tw.tween_interval(0.11 * float(ci + 1))
-					tw.tween_callback(_apply_hit_wave.bind(hits_arr, 0.78, c1, ci + 1, false))
-			GameState.add_rage(12.0)
+	# Sync VFX & hit impact to the actual blade swing frame (~0.12s)!
+	var hit_mult: float = 1.0 if step < 2 else 1.25
+	var kb_force: float = 4.2 if step < 2 else 7.2
+	var impact_cb: Callable = func() -> void:
+		if not is_instance_valid(player):
+			return
+		vfx.spawn_skill_vfx(basic_vfx, player.global_position, hit_pos, player.get_facing_forward(), c1, c2)
+		if target != null and is_instance_valid(target) and target.is_alive:
+			if target.global_position.distance_to(player.global_position) <= atk_range + 3.2:
+				var hits_arr: Array[EnemyActor] = [target]
+				_apply_hit_wave(hits_arr, hit_mult, c1, c2, 0, false, kb_force, step == 2)
+				var combo_p: float = float(bonuses.get("combo_chance", 0.0))
+				if combo_p > 0.0 and randf() < combo_p:
+					var extra_hits: int = 2 if GameState.class_id == "sword" else 1
+					vfx.spawn_floating_number(player.global_position + Vector3(0.0, 0.4, 0.0), "连环飞舞!", c1, true)
+					for ci: int in range(extra_hits):
+						var tw_c: Tween = create_tween()
+						tw_c.tween_interval(0.11 * float(ci + 1))
+						tw_c.tween_callback(_apply_hit_wave.bind(hits_arr, 0.78, c1, c2, ci + 1, false, 3.2, false))
+				GameState.add_rage(12.0)
+			else:
+				GameState.add_rage(3.0)
 		else:
 			GameState.add_rage(3.0)
-	else:
-		GameState.add_rage(3.0)
+
+	var swing_tw: Tween = create_tween()
+	swing_tw.tween_interval(0.11)
+	swing_tw.tween_callback(impact_cb)
 	return true
+
+
+func _pick_skill_choreography(slot_num: int, is_ranged: bool) -> Dictionary:
+	if is_ranged:
+		return {
+			"clip": "cast_spell", "dur": 0.56, "spd": 1.35,
+			"lunge": 0.0, "leap": 3.5 if slot_num >= 3 else 0.0, "delay": 0.14,
+		}
+	match slot_num:
+		1:
+			return {"clip": "dash_strike", "dur": 0.62, "spd": 1.65, "lunge": 11.0, "leap": 0.0, "delay": 0.15}
+		2:
+			return {"clip": "combo_c", "dur": 0.85, "spd": 1.85, "lunge": 6.5, "leap": 0.0, "delay": 0.16}
+		3:
+			return {"clip": "heavy_combo", "dur": 1.05, "spd": 1.95, "lunge": 8.5, "leap": 6.0, "delay": 0.20}
+		4:
+			return {"clip": "dash_strike", "dur": 0.90, "spd": 1.55, "lunge": 12.5, "leap": 5.5, "delay": 0.20}
+		_:
+			return {"clip": "heavy_combo", "dur": 1.25, "spd": 1.85, "lunge": 9.5, "leap": 7.2, "delay": 0.22}
 
 
 func cast_skill_slot(slot_num: int) -> bool:
@@ -240,7 +284,7 @@ func cast_skill_slot(slot_num: int) -> bool:
 		GameState.hp = mini(GameState.max_hp, GameState.hp + heal_amt)
 		GameState.shield_timer = 8.0
 		GameState.stats_changed.emit()
-		player.trigger_attack_animation(0.38)
+		player.play_combat_action("cast_spell", 0.55, 1.15, 0.0, 0.0, false)
 		vfx.spawn_skill_vfx(vfx_type, player.global_position, player.global_position, player.get_facing_forward(), c1, c2)
 		vfx.spawn_floating_number(player.global_position, "+%d 气血" % heal_amt, Color(0.45, 1.0, 0.72), true)
 		JianghuAudio.play_talisman()
@@ -259,11 +303,19 @@ func cast_skill_slot(slot_num: int) -> bool:
 		if target.global_position.distance_to(player.global_position) > s_range:
 			cast_target_pos = player.global_position + player.get_facing_forward() * s_range * 0.85
 
-	player.trigger_attack_animation(0.45)
-	vfx.spawn_skill_vfx(vfx_type, player.global_position, cast_target_pos, player.get_facing_forward(), c1, c2)
+	# Phase A: Real martial-arts anticipation pose, forward lunge/leap, gather-qi aura, and blazing blade trail!
+	var is_ranged: bool = GameState.class_id in ["bow", "doctor"]
+	var choreo: Dictionary = _pick_skill_choreography(slot_num, is_ranged)
+	player.play_combat_action(
+		str(choreo["clip"]),
+		float(choreo["dur"]),
+		float(choreo["spd"]),
+		float(choreo["lunge"]),
+		float(choreo["leap"]),
+		not is_ranged
+	)
+	vfx.spawn_charge_up(player.global_position, c1, c2, slot_num >= 3)
 	_play_class_sfx()
-	if orbit_camera != null:
-		orbit_camera.add_trauma(0.34 if hits >= 6 else (0.24 if hits >= 4 else 0.14))
 
 	var impacted: Array[EnemyActor] = []
 	for e: EnemyActor in enemies:
@@ -271,34 +323,52 @@ func cast_skill_slot(slot_num: int) -> bool:
 			continue
 		var d_target: float = e.global_position.distance_to(cast_target_pos)
 		var d_player: float = e.global_position.distance_to(player.global_position)
-		if d_target <= aoe_r or (aoe_r >= 4.2 and d_player <= aoe_r * 0.85):
+		if d_target <= aoe_r or (aoe_r >= 4.2 and d_player <= aoe_r * 0.90):
 			impacted.append(e)
 
 	if target != null and target.is_alive and not impacted.has(target):
-		if target.global_position.distance_to(player.global_position) <= s_range + 2.0:
+		if target.global_position.distance_to(player.global_position) <= s_range + 2.5:
 			impacted.append(target)
 
-	GameState.add_rage(6.0 if not impacted.is_empty() else 2.0)
+	GameState.add_rage(8.0 if not impacted.is_empty() else 2.0)
 	var hit_note: String = "（命中 %d 个目标 · %d 段）" % [impacted.size(), hits] if not impacted.is_empty() else ""
 	GameState.add_log("施展武功【%s】%s" % [sname, hit_note], "#8ef2ff")
 
+	# Phase B & C: Fire main VFX and staggered multi-hit impacts synchronized with the mocap strike frame!
+	var strike_delay: float = float(choreo["delay"])
+	var main_kb: float = 6.5 + float(slot_num) * 1.4
+	var launch_vfx_cb: Callable = func() -> void:
+		if not is_instance_valid(player):
+			return
+		vfx.spawn_skill_vfx(vfx_type, player.global_position, cast_target_pos, player.get_facing_forward(), c1, c2)
+		if orbit_camera != null:
+			orbit_camera.add_trauma(0.42 if slot_num >= 4 else (0.30 if slot_num >= 3 else 0.18))
+			orbit_camera.punch_fov(-5.2 if slot_num >= 4 else (-3.6 if slot_num >= 3 else -2.2))
+
+	var tw_vfx: Tween = create_tween()
+	tw_vfx.tween_interval(strike_delay)
+	tw_vfx.tween_callback(launch_vfx_cb)
+
 	for h_idx: int in range(hits):
-		var delay: float = float(h_idx) * 0.08
-		if delay <= 0.0:
-			_apply_hit_wave(impacted, dmg_mult, c2, h_idx, true)
-		else:
-			var tw: Tween = create_tween()
-			tw.tween_interval(delay)
-			tw.tween_callback(_apply_hit_wave.bind(impacted, dmg_mult, c2, h_idx, true))
+		var delay: float = strike_delay + float(h_idx) * 0.095
+		var is_heavy_wave: bool = (h_idx == 0 and slot_num >= 3) or (h_idx == hits - 1)
+		var tw: Tween = create_tween()
+		tw.tween_interval(delay)
+		tw.tween_callback(
+			_apply_hit_wave.bind(impacted, dmg_mult, c1, c2, h_idx, true, main_kb if h_idx == hits - 1 else 3.5, is_heavy_wave)
+		)
 	return true
 
 
 func _apply_hit_wave(
 	targets: Array[EnemyActor],
 	dmg_mult: float,
+	primary: Color,
 	accent: Color,
 	hit_index: int = 0,
-	is_skill: bool = true
+	is_skill: bool = true,
+	kb_force: float = 4.5,
+	trigger_hitstop: bool = false
 ) -> void:
 	var bonuses: Dictionary = GameState.get_combat_bonuses()
 	var skill_bonus: float = float(bonuses.get("skill_dmg_mult", 1.0)) if is_skill else 1.0
@@ -309,21 +379,40 @@ func _apply_hit_wave(
 	var super_p: float = float(bonuses.get("super_crit", 0.0))
 	var chase_dmg: int = int(bonuses.get("chase_dmg", 0))
 
+	var hit_any: bool = false
+	var any_crit: bool = false
 	for e: EnemyActor in targets:
 		if not is_instance_valid(e) or not e.is_alive:
 			continue
+		hit_any = true
 		var is_super: bool = super_p > 0.0 and randf() < super_p
 		var is_crit: bool = is_super or (randf() < crit_p)
+		if is_crit:
+			any_crit = true
 		var variance: float = randf_range(min_floor, 1.12)
 		var mult: float = 2.30 if is_super else (crit_m if is_crit else 1.0)
 		var dmg: int = maxi(10, int(round(base_atk * variance * mult)) + chase_dmg)
-		e.apply_damage(dmg)
+		var kb_dir: Vector3 = (e.global_position - player.global_position) if player != null else Vector3.FORWARD
+		e.apply_damage(dmg, kb_dir, kb_force * (1.35 if is_crit else 1.0))
+		if trigger_hitstop or is_crit:
+			e.apply_hitstop(0.055 if is_crit else 0.04)
 		if vfx != null:
+			vfx.spawn_hit_impact(e.global_position, primary, accent, is_crit)
 			var pop_col: Color = Color(1.0, 0.30, 0.25) if is_super else (
 				Color(1.0, 0.88, 0.22) if is_crit else accent.lerp(Color.WHITE, 0.45)
 			)
 			var txt: String = ("超必杀 %d!" % dmg) if is_super else (("暴击 %d!" % dmg) if is_crit else ("%d" % dmg))
 			vfx.spawn_floating_number(e.global_position, txt, pop_col, is_crit, hit_index)
+
+	if hit_any:
+		if any_crit or trigger_hitstop:
+			JianghuAudio.play_heavy_hit()
+			if player != null:
+				player.apply_hitstop(0.055 if any_crit else 0.04)
+			if orbit_camera != null:
+				orbit_camera.add_trauma(0.16 if any_crit else 0.10)
+		else:
+			JianghuAudio.play_steel_clash()
 
 
 func _on_enemy_defeated(enemy: EnemyActor) -> void:

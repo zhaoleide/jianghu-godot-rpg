@@ -89,6 +89,7 @@ func _register_inputs() -> void:
 	_ensure_key("toggle_quests", [KEY_L])
 	_ensure_key("return_town", [KEY_H])
 	_ensure_key("pickup_loot", [KEY_G])
+	_ensure_key("dodge_roll", [KEY_Q])
 	_ensure_key("toggle_meditate", [KEY_Z])
 	_ensure_key("close_modal", [KEY_ESCAPE])
 
@@ -121,6 +122,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pickup_loot"):
 		if combat_system.pickup_nearby_loot() == 0:
 			GameState.add_log("附近没有可拾取的地面战利品。", "#cfd8dc")
+		return
+	if event.is_action_pressed("dodge_roll"):
+		player.trigger_dodge_roll()
 		return
 	if event.is_action_pressed("basic_attack"):
 		combat_system.cast_basic_attack()

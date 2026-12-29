@@ -15,12 +15,14 @@ var camera: Camera3D = null
 var _target: Node3D = null
 var _dragging: bool = false
 var _trauma: float = 0.0
+var _base_fov: float = 52.0
+var _fov_offset: float = 0.0
 
 
 func _ready() -> void:
 	camera = Camera3D.new()
 	camera.name = "MainCamera"
-	camera.fov = 52.0
+	camera.fov = _base_fov
 	camera.far = 260.0
 	add_child(camera)
 	camera.make_current()
@@ -45,6 +47,10 @@ func add_trauma(amount: float) -> void:
 	_trauma = clampf(_trauma + amount, 0.0, 1.0)
 
 
+func punch_fov(delta_fov: float) -> void:
+	_fov_offset = clampf(_fov_offset + delta_fov, -8.5, 8.5)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
@@ -63,6 +69,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if _trauma > 0.0:
 		_trauma = maxf(0.0, _trauma - delta * 2.4)
+	if absf(_fov_offset) > 0.02 and camera != null:
+		_fov_offset = lerpf(_fov_offset, 0.0, clampf(delta * 8.5, 0.0, 1.0))
+		camera.fov = _base_fov + _fov_offset
+	elif camera != null:
+		camera.fov = _base_fov
 	_update_transform(false, delta)
 
 

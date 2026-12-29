@@ -326,6 +326,34 @@ func _run_tests() -> void:
 	_assert_true(bool(hud.call("is_modal_open")), "Quest modal failed to open")
 	hud.call("close_modal")
 
+	# 14. Phase 4A: Verify 17 mocap clips, LOOP_LINEAR, BoneAttachment3D grip & monster Death anim
+	var p_rig: Dictionary = player.get("rig") as Dictionary
+	var p_anim: AnimationPlayer = p_rig.get("anim_player") as AnimationPlayer
+	_assert_true(p_anim != null, "Hero AnimationPlayer missing")
+	var hero_clip_cnt: int = p_anim.get_animation_list().size() if p_anim != null else 0
+	_assert_true(hero_clip_cnt >= 16, "Expected >= 16 retargeted hero mocap clips, got %d" % hero_clip_cnt)
+	_assert_true(bool(p_rig.get("weapon_bone_bound", false)), "Hero weapon must be bound to BoneAttachment3D hand bone")
+	if p_anim != null and p_anim.has_animation("Jog"):
+		_assert_true(
+			p_anim.get_animation("Jog").loop_mode == Animation.LOOP_LINEAR,
+			"Hero Jog animation must have LOOP_LINEAR enabled"
+		)
+	player.call("trigger_dodge_roll")
+	await physics_frame
+	var test_mob: Node3D = (cs.get("enemies") as Array)[0] as Node3D
+	test_mob.call("respawn")
+	var m_anim: AnimationPlayer = test_mob.get("_anim_player") as AnimationPlayer
+	var m_gallop: String = str(test_mob.get("_clip_gallop"))
+	if m_anim != null and not m_gallop.is_empty():
+		_assert_true(
+			m_anim.get_animation(m_gallop).loop_mode == Animation.LOOP_LINEAR,
+			"Monster locomotion clip must have LOOP_LINEAR enabled"
+		)
+	# Verify monster plays Death animation instead of vanishing immediately
+	test_mob.call("apply_damage", 999999, Vector3(1.0, 0.0, 0.0), 8.0)
+	_assert_true(bool(test_mob.get("_dying")), "Defeated monster should enter _dying state to play Death anim")
+	_assert_true(test_mob.visible, "Defeated monster should remain visible during Death animation")
+
 	var summary: Dictionary = {
 		"ok": _errors.is_empty(),
 		"errors": _errors.size(),
@@ -337,6 +365,8 @@ func _run_tests() -> void:
 		"monster_types": mon_types,
 		"monster_spawns": mon_spawns,
 		"quests": quest_cnt,
+		"hero_clips": hero_clip_cnt,
+		"weapon_bone_bound": bool(p_rig.get("weapon_bone_bound", false)),
 		"enemies": (cs.get("enemies") as Array).size(),
 		"npcs": (wb.get("npc_nodes") as Dictionary).size(),
 		"slots_checked": required_glbs.size(),
