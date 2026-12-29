@@ -92,8 +92,12 @@ export function WorldExploreView({
 
     let rafId = 0;
     const draw = (now: number) => {
-      const w = (canvas.width = canvas.clientWidth || 1280);
-      const h = (canvas.height = canvas.clientHeight || 720);
+      const w = canvas.clientWidth || 1280;
+      const h = canvas.clientHeight || 720;
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
       ctx.clearRect(0, 0, w, h);
       const t = now * 0.001;
       ctx.save();

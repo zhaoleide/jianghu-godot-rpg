@@ -155,7 +155,7 @@ export function playCard(
     playerQi: prevState.playerQi - cost,
     cardsPlayedThisTurn: prevState.cardsPlayedThisTurn + 1,
     hand: prevState.hand.filter((_, i) => i !== handIndex),
-    discardPile: [...prevState.discardPile, card],
+    discardPile: [...prevState.discardPile],
     log: [...prevState.log],
   };
 
@@ -281,6 +281,9 @@ export function playCard(
     state.discardPile = drawn.discardPile;
     state.hand = drawn.hand;
   }
+
+  // Place the played card into discardPile AFTER all draw effects finish so it cannot redraw itself
+  state.discardPile = [...state.discardPile, card];
 
   // Myriad Passive: every 3 attack cards fires a free 12-dmg jade flying sword!
   if (

@@ -116,24 +116,39 @@ export function DialogueOverlay({
 
           {/* Branching Story Choices */}
           <div className="space-y-2.5">
-            {event.choices.map((ch, idx) => (
-              <button
-                key={ch.id}
-                type="button"
-                onClick={() => {
-                  xianxiaAudio.playUiClick();
-                  onChoose(ch);
-                }}
-                className="w-full p-3.5 rounded-xl border border-amber-300/45 bg-gradient-to-r from-slate-900 to-slate-800/90 hover:border-amber-300 hover:from-amber-950/60 hover:to-slate-900 text-left transition shadow-md cursor-pointer group"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-xianxia font-bold text-sm sm:text-base text-amber-100 group-hover:text-amber-300">
-                    {idx + 1}. {ch.text}
-                  </span>
-                </div>
-                <div className="text-xs text-cyan-200/85 mt-1">{ch.hint}</div>
-              </button>
-            ))}
+            {event.choices.map((ch, idx) => {
+              const cost = ch.spiritStonesDelta && ch.spiritStonesDelta < 0 ? Math.abs(ch.spiritStonesDelta) : 0;
+              const unaffordable = cost > 0 && player.spiritStones < cost;
+              return (
+                <button
+                  key={ch.id}
+                  type="button"
+                  disabled={unaffordable}
+                  onClick={() => {
+                    if (unaffordable) return;
+                    xianxiaAudio.playUiClick();
+                    onChoose(ch);
+                  }}
+                  className={`w-full p-3.5 rounded-xl border text-left transition shadow-md group ${
+                    unaffordable
+                      ? 'border-slate-700/70 bg-slate-900/60 opacity-55 cursor-not-allowed'
+                      : 'border-amber-300/45 bg-gradient-to-r from-slate-900 to-slate-800/90 hover:border-amber-300 hover:from-amber-950/60 hover:to-slate-900 cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-xianxia font-bold text-sm sm:text-base text-amber-100 group-hover:text-amber-300">
+                      {idx + 1}. {ch.text}
+                    </span>
+                    {unaffordable && (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-rose-950/90 border border-rose-400/50 text-rose-300 shrink-0">
+                        灵石不足 ({player.spiritStones}/{cost})
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-cyan-200/85 mt-1">{ch.hint}</div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

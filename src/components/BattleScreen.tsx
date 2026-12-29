@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Shield, Sparkles, Swords, Volume2, VolumeX, Zap, Flame } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, Shield, Sparkles, Swords, Volume2, VolumeX, Zap, Flame } from 'lucide-react';
 import { getRealmDef, ITEMS } from '../data/cultivation';
 import { ENEMIES } from '../data/enemies';
 import {
@@ -37,10 +37,26 @@ export function BattleScreen({
   );
   const [isAnimating, setIsAnimating] = useState(false);
   const [muted, setMuted] = useState(xianxiaAudio.isMuted());
+  const isAnimatingRef = useRef(false);
+  const unlockTimerRef = useRef<number | null>(null);
+  const batchIdRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      if (unlockTimerRef.current !== null) {
+        window.clearTimeout(unlockTimerRef.current);
+        unlockTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const realm = getRealmDef(player.realmIndex);
   const enemy = ENEMIES[enemyId];
   const currentIntent = enemy.intents[combat.intentIndex % enemy.intents.length];
+  const displayedIntentDmg =
+    combat.playerVulnerable > 0
+      ? Math.round(currentIntent.damage * 1.3)
+      : currentIntent.damage;
   const pills = ITEMS.filter((i) => i.kind === 'pill' && (combat.items[i.id] ?? 0) > 0);
 
   const lockDurationMs = (events: CombatActionEvent[]): number => {
@@ -51,31 +67,43 @@ export function BattleScreen({
     return Math.min(950, 420 + events.length * 110);
   };
 
+  const scheduleUnlock = (ms: number) => {
+    if (unlockTimerRef.current !== null) {
+      window.clearTimeout(unlockTimerRef.current);
+    }
+    isAnimatingRef.current = true;
+    setIsAnimating(true);
+    unlockTimerRef.current = window.setTimeout(() => {
+      unlockTimerRef.current = null;
+      isAnimatingRef.current = false;
+      setIsAnimating(false);
+    }, ms);
+  };
+
   const handlePlayCard = (idx: number) => {
-    if (isAnimating || combat.status !== 'ongoing') return;
+    if (isAnimatingRef.current || combat.status !== 'ongoing') return;
     const res = playCard(combat, idx);
     if (res.state === combat) return;
     setCombat(res.state);
-    setEventBatch({ id: Date.now() + Math.random(), events: res.events });
-    setIsAnimating(true);
-    window.setTimeout(() => setIsAnimating(false), lockDurationMs(res.events));
+    setEventBatch({ id: ++batchIdRef.current, events: res.events });
+    scheduleUnlock(lockDurationMs(res.events));
   };
 
   const handleUsePill = (itemId: string) => {
-    if (isAnimating || combat.status !== 'ongoing') return;
+    if (isAnimatingRef.current || combat.status !== 'ongoing') return;
     const res = useBattlePill(combat, itemId);
     if (res.state === combat) return;
     setCombat(res.state);
-    setEventBatch({ id: Date.now() + Math.random(), events: res.events });
+    setEventBatch({ id: ++batchIdRef.current, events: res.events });
+    scheduleUnlock(260);
   };
 
   const handleEndTurn = () => {
-    if (isAnimating || combat.status !== 'ongoing') return;
+    if (isAnimatingRef.current || combat.status !== 'ongoing') return;
     const res = endPlayerTurn(combat);
     setCombat(res.state);
-    setEventBatch({ id: Date.now() + Math.random(), events: res.events });
-    setIsAnimating(true);
-    window.setTimeout(() => setIsAnimating(false), lockDurationMs(res.events));
+    setEventBatch({ id: ++batchIdRef.current, events: res.events });
+    scheduleUnlock(lockDurationMs(res.events));
   };
 
   return (
@@ -124,12 +152,17 @@ export function BattleScreen({
               {combat.thorns > 0 && (
                 <span className="text-amber-200 font-semibold">反伤 {combat.thorns}</span>
               )}
+              {combat.playerVulnerable > 0 && (
+                <span className="inline-flex items-center gap-0.5 text-rose-300 font-bold">
+                  <AlertTriangle className="w-3 h-3" /> 易伤 {combat.playerVulnerable}
+                </span>
+              )}
             </div>
           </div>
 
-          {/* Center Turn Banner */}
-          <div className="hidden md:flex flex-col items-center gap-1">
-            <div className="px-4 py-1 rounded-full bg-slate-950/75 border border-amber-300/50 text-xs font-xianxia text-amber-200 tracking-widest">
+          {/* Center Turn Banner + Mute Toggle */}
+          <div className="flex flex-col items-center gap-1">
+            <div className="hidden md:block px-4 py-1 rounded-full bg-slate-950/75 border border-amber-300/50 text-xs font-xianxia text-amber-200 tracking-widest">
               {isBreakthrough ? '★ 境界渡劫守关战 ★' : `第 ${combat.turn} 回合 · ${realm.auraLabel}`}
             </div>
             <button
@@ -160,7 +193,7 @@ export function BattleScreen({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-1.5 mt-1.5 text-[11px]">
               <span className="text-amber-300 font-semibold">
-                ⚔ 意图：{currentIntent.label} ({currentIntent.damage}
+                ⚔ 意图：{currentIntent.label} ({displayedIntentDmg}
                 {currentIntent.hits && currentIntent.hits > 1 ? `×${currentIntent.hits}` : ''})
               </span>
               <div className="flex items-center gap-1.5">
@@ -183,8 +216,8 @@ export function BattleScreen({
           </div>
         </div>
 
-        {/* Victory / Defeat Overlay */}
-        {combat.status !== 'ongoing' && (
+        {/* Victory / Defeat Overlay (wait for final hit/cut-in animation to complete) */}
+        {combat.status !== 'ongoing' && !isAnimating && (
           <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 z-40">
             <div className="bg-slate-900/95 border-2 border-amber-400/80 rounded-2xl p-6 max-w-md w-full text-center space-y-4 shadow-2xl">
               <h2 className="text-3xl font-black font-xianxia tracking-widest text-transparent bg-clip-text bg-gradient-to-b from-white via-amber-200 to-amber-500">

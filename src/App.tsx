@@ -4,6 +4,7 @@ import { LOCATIONS } from './data/locations';
 import {
   applyBattleDefeat,
   applyBattleVictory,
+  applyDeferredEventRewards,
   applyEventChoice,
   buyCardInLibrary,
   buyItemInMarket,
@@ -14,10 +15,12 @@ import {
   giftNpc,
   makeCardInstance,
   removeCardInLibrary,
+  resolveEndingForPlayer,
   restAtSect,
   travelToLocation,
   upgradeCardInLibrary,
 } from './engine/cultivationEngine';
+import { REALMS } from './data/cultivation';
 import { clearSave, loadGame, saveGame } from './engine/saveManager';
 import type { EndingId, LocationId, PlayerState, StoryChoice, StoryEventDef } from './types/game';
 import { BattleScreen } from './components/BattleScreen';
@@ -39,6 +42,7 @@ export default function App() {
   const [activeBattle, setActiveBattle] = useState<{
     enemyId: string;
     isBreakthrough: boolean;
+    deferredChoice?: StoryChoice;
   } | null>(null);
   const [shopMode, setShopMode] = useState<'library' | 'market' | null>(null);
   const [rewardCards, setRewardCards] = useState<string[] | null>(null);
@@ -97,13 +101,21 @@ export default function App() {
 
   const handleEventChoice = (choice: StoryChoice) => {
     if (!player) return;
-    const res = applyEventChoice(player, choice);
-    setPlayer(res.player);
-    setActiveEvent(null);
-    showToast(res.message);
-    if (res.triggerBattleEnemyId) {
-      setActiveBattle({ enemyId: res.triggerBattleEnemyId, isBreakthrough: false });
-      setScreen('battle');
+    try {
+      const res = applyEventChoice(player, choice);
+      setPlayer(res.player);
+      setActiveEvent(null);
+      showToast(res.message);
+      if (res.triggerBattleEnemyId) {
+        setActiveBattle({
+          enemyId: res.triggerBattleEnemyId,
+          isBreakthrough: false,
+          deferredChoice: res.deferredVictoryChoice,
+        });
+        setScreen('battle');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '无法选择该项');
     }
   };
 
@@ -137,15 +149,18 @@ export default function App() {
     if (!player || !activeBattle) return;
     const synced: PlayerState = { ...player, items: updatedItems };
     const win = applyBattleVictory(synced, activeBattle.enemyId, activeBattle.isBreakthrough, remainingHp);
-    setPlayer(win.player);
+    const rewardedPlayer = activeBattle.deferredChoice
+      ? applyDeferredEventRewards(win.player, activeBattle.deferredChoice)
+      : win.player;
+    setPlayer(rewardedPlayer);
     setScreen('explore');
     const wasBreakthrough = activeBattle.isBreakthrough;
     setActiveBattle(null);
 
-    if (win.unlockedEnding) {
+    if (wasBreakthrough) {
+      setPendingBreakthroughTraits(getBreakthroughTraitOptions(rewardedPlayer));
+    } else if (win.unlockedEnding) {
       setActiveEnding(win.unlockedEnding);
-    } else if (wasBreakthrough) {
-      setPendingBreakthroughTraits(getBreakthroughTraitOptions(win.player));
     } else {
       setRewardCards(win.rewardCardChoices);
     }
@@ -228,10 +243,22 @@ export default function App() {
         <LibraryShopModal
           mode={shopMode}
           player={player}
-          onBuyCard={(cid) => setPlayer((p) => (p ? buyCardInLibrary(p, cid) : p))}
-          onUpgradeCard={(uid) => setPlayer((p) => (p ? upgradeCardInLibrary(p, uid) : p))}
-          onRemoveCard={(uid) => setPlayer((p) => (p ? removeCardInLibrary(p, uid) : p))}
-          onBuyItem={(iid) => setPlayer((p) => (p ? buyItemInMarket(p, iid) : p))}
+          onBuyCard={(cid) => {
+            const next = buyCardInLibrary(player, cid);
+            setPlayer(next);
+          }}
+          onUpgradeCard={(uid) => {
+            const next = upgradeCardInLibrary(player, uid);
+            setPlayer(next);
+          }}
+          onRemoveCard={(uid) => {
+            const next = removeCardInLibrary(player, uid);
+            setPlayer(next);
+          }}
+          onBuyItem={(iid) => {
+            const next = buyItemInMarket(player, iid);
+            setPlayer(next);
+          }}
           onClose={() => setShopMode(null)}
         />
       )}
@@ -259,10 +286,18 @@ export default function App() {
           player={player}
           traitOptionIds={pendingBreakthroughTraits}
           onSelectTrait={(tid) => {
-            const evolved = completeBreakthrough(player, tid);
-            setPlayer(evolved);
+            let evolved = completeBreakthrough(player, tid);
             setPendingBreakthroughTraits(null);
-            showToast('恭喜渡劫突破成功！气血上限、灵气上限与造型威压全面飞跃！');
+            if (evolved.realmIndex === REALMS.length - 1) {
+              const ending = resolveEndingForPlayer(evolved);
+              evolved = { ...evolved, endingUnlocked: ending };
+              setPlayer(evolved);
+              setActiveEnding(ending);
+              showToast('大乘飞升！已达至高万剑女帝境，见证你的终局仙途！');
+            } else {
+              setPlayer(evolved);
+              showToast('恭喜渡劫突破成功！气血上限、灵气上限与造型威压全面飞跃！');
+            }
           }}
         />
       )}
@@ -278,6 +313,12 @@ export default function App() {
             setExistingSave(null);
             setPlayer(null);
             setActiveEnding(null);
+            setActiveEvent(null);
+            setActiveBattle(null);
+            setShopMode(null);
+            setRewardCards(null);
+            setPendingBreakthroughTraits(null);
+            setToast('');
             setScreen('title');
           }}
         />

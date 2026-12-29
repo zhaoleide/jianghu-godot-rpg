@@ -101,10 +101,66 @@ export function restAtSect(player: PlayerState): PlayerState {
   };
 }
 
+export function resolveEndingForPlayer(player: PlayerState): EndingId {
+  return player.righteous >= 30
+    ? 'righteous_goddess'
+    : player.righteous <= -15
+      ? 'demonic_empress'
+      : 'wandering_immortal';
+}
+
+export function applyDeferredEventRewards(
+  player: PlayerState,
+  choice: StoryChoice
+): PlayerState {
+  const next: PlayerState = {
+    ...player,
+    deck: [...player.deck],
+    items: { ...player.items },
+    affinity: { ...player.affinity },
+    flags: { ...player.flags },
+  };
+  if (choice.spiritStonesDelta && choice.spiritStonesDelta > 0) {
+    next.spiritStones += choice.spiritStonesDelta;
+  }
+  if (choice.xpDelta && choice.xpDelta > 0) {
+    next.xp += choice.xpDelta;
+  }
+  if (choice.hpDelta && choice.hpDelta > 0) {
+    next.hp = Math.min(next.maxHp, next.hp + choice.hpDelta);
+  }
+  if (choice.affinityNpcId && choice.affinityDelta) {
+    const mult = next.destinyIds.includes('beloved_charm') ? 1.25 : 1;
+    const cur = next.affinity[choice.affinityNpcId] ?? 0;
+    next.affinity[choice.affinityNpcId] = Math.min(
+      100,
+      Math.max(0, cur + Math.round(choice.affinityDelta * mult))
+    );
+  }
+  if (choice.grantCardId && CARDS[choice.grantCardId]) {
+    next.deck.push(makeCardInstance(choice.grantCardId, false));
+  }
+  if (choice.grantItemId) {
+    next.items[choice.grantItemId] = (next.items[choice.grantItemId] ?? 0) + 1;
+  }
+  return next;
+}
+
 export function applyEventChoice(
   player: PlayerState,
   choice: StoryChoice
-): { player: PlayerState; triggerBattleEnemyId?: string; message: string } {
+): {
+  player: PlayerState;
+  triggerBattleEnemyId?: string;
+  deferredVictoryChoice?: StoryChoice;
+  message: string;
+} {
+  if (choice.spiritStonesDelta && choice.spiritStonesDelta < 0) {
+    if (player.spiritStones + choice.spiritStonesDelta < 0) {
+      throw new Error(`灵石不足（需 ${Math.abs(choice.spiritStonesDelta)} 灵石）`);
+    }
+  }
+
   let next: PlayerState = {
     ...player,
     deck: [...player.deck],
@@ -112,6 +168,39 @@ export function applyEventChoice(
     affinity: { ...player.affinity },
     flags: { ...player.flags },
   };
+
+  if (choice.righteousDelta) {
+    next.righteous += choice.righteousDelta;
+  }
+  if (choice.setFlag) {
+    next.flags[choice.setFlag] = true;
+  }
+
+  // If this choice triggers a battle, deduct any upfront cost now,
+  // but defer positive rewards until the player actually wins the battle.
+  if (choice.triggerBattleEnemyId) {
+    if (choice.spiritStonesDelta && choice.spiritStonesDelta < 0) {
+      next.spiritStones = Math.max(0, next.spiritStones + choice.spiritStonesDelta);
+    }
+    if (choice.hpDelta && choice.hpDelta < 0) {
+      next.hp = Math.max(1, next.hp + choice.hpDelta);
+    }
+    next = advanceMonth(next);
+    const hasDeferredRewards = Boolean(
+      (choice.spiritStonesDelta && choice.spiritStonesDelta > 0) ||
+        (choice.xpDelta && choice.xpDelta > 0) ||
+        (choice.hpDelta && choice.hpDelta > 0) ||
+        (choice.affinityNpcId && choice.affinityDelta) ||
+        choice.grantCardId ||
+        choice.grantItemId
+    );
+    return {
+      player: next,
+      triggerBattleEnemyId: choice.triggerBattleEnemyId,
+      deferredVictoryChoice: hasDeferredRewards ? choice : undefined,
+      message: choice.outcomeText,
+    };
+  }
 
   if (choice.spiritStonesDelta) {
     next.spiritStones = Math.max(0, next.spiritStones + choice.spiritStonesDelta);
@@ -122,13 +211,13 @@ export function applyEventChoice(
   if (choice.hpDelta) {
     next.hp = Math.max(1, Math.min(next.maxHp, next.hp + choice.hpDelta));
   }
-  if (choice.righteousDelta) {
-    next.righteous += choice.righteousDelta;
-  }
   if (choice.affinityNpcId && choice.affinityDelta) {
     const mult = next.destinyIds.includes('beloved_charm') ? 1.25 : 1;
     const cur = next.affinity[choice.affinityNpcId] ?? 0;
-    next.affinity[choice.affinityNpcId] = Math.min(100, cur + Math.round(choice.affinityDelta * mult));
+    next.affinity[choice.affinityNpcId] = Math.min(
+      100,
+      Math.max(0, cur + Math.round(choice.affinityDelta * mult))
+    );
   }
   if (choice.grantCardId && CARDS[choice.grantCardId]) {
     next.deck.push(makeCardInstance(choice.grantCardId, false));
@@ -136,14 +225,10 @@ export function applyEventChoice(
   if (choice.grantItemId) {
     next.items[choice.grantItemId] = (next.items[choice.grantItemId] ?? 0) + 1;
   }
-  if (choice.setFlag) {
-    next.flags[choice.setFlag] = true;
-  }
   next = advanceMonth(next);
 
   return {
     player: next,
-    triggerBattleEnemyId: choice.triggerBattleEnemyId,
     message: choice.outcomeText,
   };
 }
@@ -170,7 +255,12 @@ export function canBreakthrough(player: PlayerState): {
 export function getBreakthroughTraitOptions(player: PlayerState): string[] {
   const remaining = BREAKTHROUGH_TRAITS.filter((t) => !player.traitIds.includes(t.id));
   if (remaining.length <= 3) return remaining.map((t) => t.id);
-  return remaining.slice(0, 3).map((t) => t.id);
+  const pool = [...remaining];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 3).map((t) => t.id);
 }
 
 export function completeBreakthrough(player: PlayerState, traitId: string): PlayerState {
@@ -203,7 +293,7 @@ export function completeBreakthrough(player: PlayerState, traitId: string): Play
 export function applyBattleVictory(
   player: PlayerState,
   enemyId: string,
-  _isBreakthrough: boolean,
+  isBreakthrough: boolean,
   remainingHp?: number
 ): { player: PlayerState; rewardCardChoices: string[]; unlockedEnding?: EndingId } {
   const enemy = ENEMIES[enemyId];
@@ -214,13 +304,8 @@ export function applyBattleVictory(
   const restoredHp = Math.min(player.maxHp, baseHp + Math.round(player.maxHp * healRatio));
 
   let unlockedEnding: EndingId | undefined;
-  if (enemy.id === 'boss_moli') {
-    unlockedEnding =
-      player.righteous >= 30
-        ? 'righteous_goddess'
-        : player.righteous <= -15
-          ? 'demonic_empress'
-          : 'wandering_immortal';
+  if (enemy.id === 'boss_moli' && !isBreakthrough) {
+    unlockedEnding = resolveEndingForPlayer(player);
   }
 
   const next: PlayerState = {

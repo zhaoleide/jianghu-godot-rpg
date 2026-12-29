@@ -95,7 +95,7 @@ export const LOCATIONS: Record<LocationId, LocationDef> = {
     subtitle: '天雷剑柱 · 决战魔后墨璃',
     description: '悬于九霄雷云之上的白玉八卦仙台，血月蚀天。魔后墨璃携灭世魔剑静候于此，胜之可成无上仙道！',
     sceneArt: './assets/scenes/ascension_peak.jpg',
-    unlockRealmIndex: 2,
+    unlockRealmIndex: 5,
     npcIds: [],
     wildEnemyIds: ['enemy_witch', 'boss_moli'],
     isFinalArena: true,

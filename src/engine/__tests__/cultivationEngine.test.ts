@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   applyBattleDefeat,
   applyBattleVictory,
+  applyDeferredEventRewards,
+  applyEventChoice,
   buyCardInLibrary,
   buyItemInMarket,
   canBreakthrough,
@@ -71,15 +73,64 @@ describe('cultivationEngine', () => {
     expect(g.player.deck.some((c) => c.cardId === 'ult_myriad_swords')).toBe(true);
   });
 
-  it('gates ascension_peak until Golden Core and unlocks righteous/demonic/wandering endings on defeating boss_moli', () => {
+  it('gates ascension_peak until Tribulation (realm 5), avoids boss_moli soft-lock during breakthrough, and unlocks endings', () => {
     let p = createNewPlayer('云昭', []);
     expect(() => travelToLocation(p, 'ascension_peak')).toThrow();
+    expect(() => travelToLocation({ ...p, realmIndex: 4 }, 'ascension_peak')).toThrow();
 
-    p = { ...p, realmIndex: 2, righteous: 45 };
+    // Realm 4 -> 5 breakthrough uses enemy_witch, NOT boss_moli
+    const bt4 = canBreakthrough({ ...p, realmIndex: 4, xp: 999 });
+    expect(bt4.ready).toBe(true);
+    expect(bt4.guardianEnemyId).toBe('enemy_witch');
+
+    // Realm 5 -> 6 breakthrough uses boss_moli, and isBreakthrough victory does not skip breakthrough
+    const bt5 = canBreakthrough({ ...p, realmIndex: 5, xp: 999 });
+    expect(bt5.ready).toBe(true);
+    expect(bt5.guardianEnemyId).toBe('boss_moli');
+    const btWin = applyBattleVictory({ ...p, realmIndex: 5, righteous: 45 }, 'boss_moli', true);
+    expect(btWin.unlockedEnding).toBeUndefined();
+
+    p = { ...p, realmIndex: 5, righteous: 45 };
     p = travelToLocation(p, 'ascension_peak');
     expect(p.locationId).toBe('ascension_peak');
 
     const win = applyBattleVictory(p, 'boss_moli', false);
     expect(win.unlockedEnding).toBe('righteous_goddess');
   });
+
+  it('rejects unaffordable paid story choices and defers battle-choice rewards until victory', () => {
+    const poor = { ...createNewPlayer('云昭', []), spiritStones: 10 };
+    expect(() =>
+      applyEventChoice(poor, {
+        id: 'paid',
+        text: '买秘籍',
+        hint: '-50灵石',
+        spiritStonesDelta: -50,
+        grantCardId: 'heavenly_awe',
+        outcomeText: '购得秘籍',
+      })
+    ).toThrow();
+
+    const battleChoice = {
+      id: 'duel',
+      text: '迎战',
+      hint: '胜后得秘籍与灵石',
+      triggerBattleEnemyId: 'enemy_fox',
+      grantCardId: 'triple_flash_slash',
+      spiritStonesDelta: 55,
+      righteousDelta: 10,
+      outcomeText: '拔剑迎战',
+    };
+    const res = applyEventChoice(poor, battleChoice);
+    // Stance applies immediately, but victory rewards are deferred until battle win
+    expect(res.player.righteous).toBe(poor.righteous + 10);
+    expect(res.player.spiritStones).toBe(10);
+    expect(res.player.deck.some((c) => c.cardId === 'triple_flash_slash')).toBe(false);
+    expect(res.deferredVictoryChoice).toBeDefined();
+
+    const rewarded = applyDeferredEventRewards(res.player, res.deferredVictoryChoice!);
+    expect(rewarded.spiritStones).toBe(65);
+    expect(rewarded.deck.some((c) => c.cardId === 'triple_flash_slash')).toBe(true);
+  });
 });
+

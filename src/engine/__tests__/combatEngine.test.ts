@@ -109,4 +109,21 @@ describe('combatEngine', () => {
     const r2 = useBattlePill(r1.state, 'pill_qi');
     expect(r2.state.playerQi).toBe(2);
   });
+
+  it('does not reshuffle and redraw the just-played draw card when draw and discard piles are empty', () => {
+    const p = createNewPlayer('云昭', []);
+    let cs = initCombat(p, 'enemy_fox', () => 0.5);
+    cs = {
+      ...cs,
+      drawPile: [],
+      discardPile: [],
+      hand: [{ uid: 'sb1', cardId: 'spirit_breath', upgraded: false }],
+      playerQi: 0,
+    };
+    const res = playCard(cs, 0, () => 0.5);
+    expect(res.state.hand.length).toBe(0);
+    expect(res.state.discardPile.map((c) => c.uid)).toEqual(['sb1']);
+    expect(res.state.playerQi).toBe(1);
+  });
 });
+
