@@ -1,0 +1,290 @@
+class_name CombatSystem
+extends Node3D
+
+## Manages enemy spawns/respawns, Tab target cycling, skill casting pipeline,
+## multi-hit staggered damage numbers, loot drops, and level-up/job-1 VFX hooks.
+
+var player: PlayerController = null
+var vfx: SkillVfxFactory = null
+var orbit_camera: OrbitCamera = null
+var enemies: Array[EnemyActor] = []
+var _respawn_timers: Dictionary = {}
+var _target_cycle_idx: int = 0
+var _basic_attack_cd: float = 0.0
+
+
+func setup(player_node: PlayerController, vfx_node: SkillVfxFactory, cam_node: OrbitCamera) -> void:
+	player = player_node
+	vfx = vfx_node
+	orbit_camera = cam_node
+	_spawn_all_zones()
+
+
+func _spawn_all_zones() -> void:
+	for data: Dictionary in GameState.monsters_data:
+		var spawns: Array = data.get("spawns", []) as Array
+		for s: Variant in spawns:
+			if s is Array and (s as Array).size() >= 2:
+				var sa: Array = s as Array
+				var pos: Vector3 = Vector3(float(sa[0]), 0.0, float(sa[1]))
+				spawn_enemy(data, pos)
+
+
+func spawn_enemy(data: Dictionary, pos: Vector3) -> EnemyActor:
+	var e: EnemyActor = EnemyActor.new()
+	e.name = "Enemy_%s_%d" % [str(data.get("id", "mob")), enemies.size()]
+	add_child(e)
+	e.setup(data, pos, player)
+	e.defeated.connect(_on_enemy_defeated)
+	enemies.append(e)
+	return e
+
+
+func _process(delta: float) -> void:
+	if _basic_attack_cd > 0.0:
+		_basic_attack_cd = maxf(0.0, _basic_attack_cd - delta)
+	var expired: Array[EnemyActor] = []
+	for key: Variant in _respawn_timers.keys():
+		var e: EnemyActor = key as EnemyActor
+		var rem: float = float(_respawn_timers[e]) - delta
+		if rem <= 0.0:
+			expired.append(e)
+		else:
+			_respawn_timers[e] = rem
+	for e: EnemyActor in expired:
+		_respawn_timers.erase(e)
+		if is_instance_valid(e):
+			e.respawn()
+
+
+func select_enemy(enemy: EnemyActor) -> void:
+	for e: EnemyActor in enemies:
+		if is_instance_valid(e):
+			e.set_selected(e == enemy and e.is_alive)
+	if enemy != null and enemy.is_alive:
+		GameState.set_target(enemy)
+	else:
+		GameState.set_target(null)
+
+
+func cycle_target() -> EnemyActor:
+	if player == null:
+		return null
+	var alive: Array[EnemyActor] = []
+	for e: EnemyActor in enemies:
+		if is_instance_valid(e) and e.is_alive:
+			alive.append(e)
+	if alive.is_empty():
+		select_enemy(null)
+		return null
+	alive.sort_custom(func(a: EnemyActor, b: EnemyActor) -> bool:
+		var da: float = a.global_position.distance_squared_to(player.global_position)
+		var db: float = b.global_position.distance_squared_to(player.global_position)
+		return da < db
+	)
+	_target_cycle_idx = (_target_cycle_idx) % alive.size()
+	var pick: EnemyActor = alive[_target_cycle_idx]
+	_target_cycle_idx = (_target_cycle_idx + 1) % alive.size()
+	select_enemy(pick)
+	return pick
+
+
+func _get_effective_target(skill_range: float) -> EnemyActor:
+	var cur: EnemyActor = GameState.current_target as EnemyActor
+	if cur != null and is_instance_valid(cur) and cur.is_alive:
+		return cur
+	# Auto-select nearest living monster within generous range for responsive feel
+	var best: EnemyActor = null
+	var best_d: float = maxf(skill_range + 4.0, 10.0)
+	for e: EnemyActor in enemies:
+		if not is_instance_valid(e) or not e.is_alive:
+			continue
+		var d: float = e.global_position.distance_to(player.global_position)
+		if d < best_d:
+			best_d = d
+			best = e
+	if best != null:
+		select_enemy(best)
+	return best
+
+
+func cast_basic_attack() -> bool:
+	if player == null or vfx == null or _basic_attack_cd > 0.0:
+		return false
+	var c: Dictionary = GameState.get_class_data()
+	var atk_range: float = float(c.get("attack_range", 4.5))
+	var target: EnemyActor = _get_effective_target(atk_range)
+	var hit_pos: Vector3 = player.global_position + player.get_facing_forward() * minf(atk_range * 0.7, 3.5)
+	if target != null:
+		player.face_toward_world_pos(target.global_position)
+		hit_pos = target.global_position
+
+	_basic_attack_cd = 0.45
+	GameState.meditating = false
+	player.trigger_attack_animation(0.32)
+
+	var c1: Color = Color.from_string(str(c.get("primary_color", "#38d8ff")), Color.CYAN)
+	var c2: Color = Color.from_string(str(c.get("secondary_color", "#ffffff")), Color.WHITE)
+	var basic_vfx: String = "blade_cleave"
+	match GameState.class_id:
+		"bow":
+			basic_vfx = "bow_pierce"
+		"doctor":
+			basic_vfx = "doctor_talisman"
+		"sword":
+			basic_vfx = "sword_wave"
+		"spear":
+			basic_vfx = "spear_dragon_thrust"
+	vfx.spawn_skill_vfx(basic_vfx, player.global_position, hit_pos, player.get_facing_forward(), c1, c2)
+	_play_class_sfx()
+
+	if target != null and target.is_alive:
+		if target.global_position.distance_to(player.global_position) <= atk_range + 2.5:
+			var hits_arr: Array[EnemyActor] = [target]
+			_apply_hit_wave(hits_arr, 1.0, c2)
+			GameState.add_rage(12.0)
+		else:
+			GameState.add_rage(3.0)
+	else:
+		GameState.add_rage(3.0)
+	return true
+
+
+func cast_skill_slot(slot_num: int) -> bool:
+	if player == null or vfx == null:
+		return false
+	var skill: Dictionary = GameState.get_skill_by_slot(slot_num)
+	if skill.is_empty():
+		return false
+	var sid: String = str(skill.get("id", ""))
+	var sname: String = str(skill.get("name", ""))
+	var job_req: int = int(skill.get("job_req", 0))
+	if GameState.job_tier < job_req:
+		GameState.add_log("【%s】需要达到 10 级并找泫勃派门主完成【一转】后解锁！" % sname, "#ffaa66")
+		return false
+	if GameState.skill_cooldowns.has(sid):
+		return false
+	var mp_cost: int = int(skill.get("mp_cost", 10))
+	if GameState.mp < mp_cost:
+		GameState.add_log("内力不足，请按 F7(7) 服用野生人参或 F8(8) 打坐运功！", "#7ad8ff")
+		return false
+
+	GameState.mp = maxi(0, GameState.mp - mp_cost)
+	GameState.skill_cooldowns[sid] = float(skill.get("cooldown", 1.5))
+	GameState.meditating = false
+	GameState.stats_changed.emit()
+
+	var vfx_type: String = str(skill.get("vfx_type", "blade_cleave"))
+	var c1: Color = Color.from_string(str(skill.get("primary_color", "#38d8ff")), Color.CYAN)
+	var c2: Color = Color.from_string(str(skill.get("secondary_color", "#ffffff")), Color.WHITE)
+	var heal_pct: float = float(skill.get("heal_pct", 0.0))
+
+	# Support self-heal / shield skill (Doctor F2)
+	if heal_pct > 0.0:
+		var heal_amt: int = int(round(float(GameState.max_hp) * heal_pct))
+		GameState.hp = mini(GameState.max_hp, GameState.hp + heal_amt)
+		GameState.shield_timer = 8.0
+		GameState.stats_changed.emit()
+		player.trigger_attack_animation(0.38)
+		vfx.spawn_skill_vfx(vfx_type, player.global_position, player.global_position, player.get_facing_forward(), c1, c2)
+		vfx.spawn_floating_number(player.global_position, "+%d 气血" % heal_amt, Color(0.45, 1.0, 0.72), true)
+		JianghuAudio.play_talisman()
+		GameState.add_log("施展【%s】，回复 %d 气血并凝聚青莲护体！" % [sname, heal_amt], "#6effc8")
+		return true
+
+	var s_range: float = float(skill.get("range", 6.0))
+	var aoe_r: float = float(skill.get("aoe_radius", 4.0))
+	var hits: int = maxi(1, int(skill.get("hits", 1)))
+	var dmg_mult: float = float(skill.get("damage_mult", 1.2))
+	var target: EnemyActor = _get_effective_target(s_range)
+	var cast_target_pos: Vector3 = player.global_position + player.get_facing_forward() * minf(s_range * 0.65, 5.2)
+	if target != null:
+		player.face_toward_world_pos(target.global_position)
+		cast_target_pos = target.global_position
+		if target.global_position.distance_to(player.global_position) > s_range:
+			cast_target_pos = player.global_position + player.get_facing_forward() * s_range * 0.85
+
+	player.trigger_attack_animation(0.45)
+	vfx.spawn_skill_vfx(vfx_type, player.global_position, cast_target_pos, player.get_facing_forward(), c1, c2)
+	_play_class_sfx()
+	if orbit_camera != null:
+		orbit_camera.add_trauma(0.26 if hits >= 4 else 0.14)
+
+	# Collect targets inside skill impact AoE
+	var impacted: Array[EnemyActor] = []
+	for e: EnemyActor in enemies:
+		if not is_instance_valid(e) or not e.is_alive:
+			continue
+		var d_target: float = e.global_position.distance_to(cast_target_pos)
+		var d_player: float = e.global_position.distance_to(player.global_position)
+		if d_target <= aoe_r or (aoe_r >= 4.2 and d_player <= aoe_r * 0.85):
+			impacted.append(e)
+
+	if target != null and target.is_alive and not impacted.has(target):
+		if target.global_position.distance_to(player.global_position) <= s_range + 2.0:
+			impacted.append(target)
+
+	GameState.add_rage(6.0 if not impacted.is_empty() else 2.0)
+	var hit_note: String = "（命中 %d 个目标 · %d 段）" % [impacted.size(), hits] if not impacted.is_empty() else ""
+	GameState.add_log("施展武功【%s】%s" % [sname, hit_note], "#8ef2ff")
+
+	for h_idx: int in range(hits):
+		var delay: float = float(h_idx) * 0.085
+		if delay <= 0.0:
+			_apply_hit_wave(impacted, dmg_mult, c2, h_idx)
+		else:
+			var tw: Tween = create_tween()
+			tw.tween_interval(delay)
+			tw.tween_callback(_apply_hit_wave.bind(impacted, dmg_mult, c2, h_idx))
+	return true
+
+
+func _apply_hit_wave(targets: Array[EnemyActor], dmg_mult: float, accent: Color, hit_index: int = 0) -> void:
+	var base_atk: float = float(GameState.get_atk()) * dmg_mult
+	for e: EnemyActor in targets:
+		if not is_instance_valid(e) or not e.is_alive:
+			continue
+		var is_crit: bool = randf() < (0.34 if GameState.rage_burst_timer > 0.0 else 0.22)
+		var variance: float = randf_range(0.90, 1.12)
+		var dmg: int = maxi(10, int(round(base_atk * variance * (1.55 if is_crit else 1.0))))
+		e.apply_damage(dmg)
+		if vfx != null:
+			var pop_col: Color = Color(1.0, 0.88, 0.22) if is_crit else accent.lerp(Color.WHITE, 0.45)
+			var txt: String = ("暴击 %d!" % dmg) if is_crit else ("%d" % dmg)
+			vfx.spawn_floating_number(e.global_position, txt, pop_col, is_crit, hit_index)
+
+
+func _on_enemy_defeated(enemy: EnemyActor) -> void:
+	_respawn_timers[enemy] = 10.0 if not enemy.is_boss else 22.0
+	if GameState.current_target == enemy:
+		select_enemy(null)
+	var got_stone: bool = randf() <= enemy.stone_chance
+	var got_pot: bool = randf() <= 0.55
+	var leveled: bool = GameState.add_exp_and_loot(enemy.exp_reward, enemy.gold_reward, got_stone, got_pot)
+	var loot_note: String = "银两+%d EXP+%d" % [enemy.gold_reward, enemy.exp_reward]
+	if got_stone:
+		loot_note += " 强化石+1"
+	if got_pot:
+		loot_note += " 金创药+1"
+	GameState.add_log("击败【%s】！%s" % [enemy.display_name, loot_note], "#ffe07d")
+	GameState.add_rage(14.0 if not enemy.is_boss else 40.0)
+	JianghuAudio.play_heavy_hit()
+	if vfx != null:
+		vfx.spawn_floating_number(enemy.global_position, "+%d EXP" % enemy.exp_reward, Color(0.55, 1.0, 0.65), false)
+		if got_stone:
+			vfx.spawn_floating_number(enemy.global_position + Vector3(0.4, 0.5, 0.0), "强化石 +1", Color(0.45, 0.92, 1.0), true)
+		if leveled and player != null:
+			vfx.spawn_level_up_pillar(player.global_position, false)
+			JianghuAudio.play_level_up()
+
+
+func _play_class_sfx() -> void:
+	match GameState.class_id:
+		"bow":
+			JianghuAudio.play_bow()
+		"doctor":
+			JianghuAudio.play_talisman()
+		"blade", "spear":
+			JianghuAudio.play_heavy_hit()
+		_:
+			JianghuAudio.play_slash()

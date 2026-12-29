@@ -1,0 +1,17 @@
+# Godot 4 cache & build outputs
+.godot/
+build/
+export/
+*.tmp
+*.log
+.DS_Store
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Local IDE / OS artifacts
+.vscode/
+.idea/
+Thumbs.db

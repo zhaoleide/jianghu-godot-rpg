@@ -1,0 +1,194 @@
+extends SceneTree
+
+## Comprehensive headless regression test verifying Phase 2 Blender + CC0 + VFX overhaul.
+## Uses dynamic Node references so SceneTree --script compiles cleanly before autoload registration.
+
+var _errors: Array[String] = []
+
+
+func _assert_true(cond: bool, msg: String) -> void:
+	if not cond:
+		_errors.append(msg)
+		printerr("ASSERT FAIL: ", msg)
+
+
+func _initialize() -> void:
+	call_deferred("_run_tests")
+
+
+func _run_tests() -> void:
+	await process_frame
+	var gs: Node = root.get_node_or_null("GameState")
+	var slots: Node = root.get_node_or_null("AssetSlots")
+	var audio: Node = root.get_node_or_null("JianghuAudio")
+	_assert_true(gs != null, "GameState autoload missing")
+	_assert_true(slots != null, "AssetSlots autoload missing")
+	_assert_true(audio != null, "JianghuAudio autoload missing")
+	if gs == null or slots == null:
+		print(JSON.stringify({"ok": false, "errors": _errors.size(), "details": _errors}))
+		quit(1)
+		return
+
+	# 1. Verify all 5 classes and 15 skills
+	var classes: Array = gs.get("classes_data") as Array
+	_assert_true(classes.size() == 5, "Expected 5 classes, got %d" % classes.size())
+	var total_skills: int = 0
+	for c: Variant in classes:
+		if c is Dictionary:
+			total_skills += ((c as Dictionary).get("skills", []) as Array).size()
+	_assert_true(total_skills == 15, "Expected 15 skills (5x3), got %d" % total_skills)
+
+	# 2. Verify all Phase 2 bundled GLB assets load cleanly through AssetSlots
+	var required_glbs: Array[String] = [
+		"player/hero",
+		"npcs/xuanbo_master",
+		"npcs/daojianxiao",
+		"npcs/jinxiangyu",
+		"npcs/weidabao",
+		"enemies/frog",
+		"enemies/boar",
+		"enemies/wolf",
+		"enemies/bandit_boss",
+		"architecture/xuanbo_main_hall",
+		"architecture/xuanbo_paifang",
+		"architecture/xuanbo_smith",
+		"architecture/xuanbo_inn",
+		"architecture/xuanbo_lantern_post",
+		"architecture/xuanbo_banner",
+		"architecture/xuanbo_wall_segment",
+		"architecture/xuanbo_corner_tower",
+		"architecture/xuanbo_signpost",
+		"weapons/weapon_blade",
+		"weapons/weapon_sword",
+		"weapons/weapon_spear",
+		"weapons/weapon_bow",
+		"weapons/weapon_staff",
+		"props/prop_wuxia_cloak",
+		"props/prop_topknot",
+		"props/prop_boss_axe",
+		"props/prop_barrel",
+		"props/prop_crate",
+		"props/prop_bonfire",
+	]
+	for sid: String in required_glbs:
+		var loaded: Node3D = slots.call("try_load_slot", sid, -1.0, -1) as Node3D
+		_assert_true(loaded != null, "GLB failed to load: " + sid)
+		if loaded != null:
+			loaded.queue_free()
+
+	# 2.5 Verify 7 sculpted VFX GLBs and 6 hand-painted VFX masks exist and load
+	for mname: String in [
+		"vfx_slash_crescent", "vfx_vortex_helix", "vfx_spirit_sword",
+		"vfx_lightning_bolt", "vfx_shockwave_dome", "vfx_arrow_streak", "vfx_talisman_scroll",
+	]:
+		var vp: String = "res://assets/models/vfx/%s.glb" % mname
+		_assert_true(ResourceLoader.exists(vp), "VFX GLB missing: " + vp)
+	for tname: String in [
+		"vfx_slash_brush", "vfx_flame_swirl", "vfx_bagua_array",
+		"vfx_lotus_array", "vfx_ground_cracks", "vfx_spark_streak",
+	]:
+		var tp: String = "res://assets/textures/vfx/%s.png" % tname
+		_assert_true(ResourceLoader.exists(tp), "VFX texture missing: " + tp)
+
+	# 3. Verify MainWorld instantiates with town, NPCs, monsters, and HUD
+	var packed: PackedScene = load("res://scenes/MainWorld.tscn") as PackedScene
+	_assert_true(packed != null, "MainWorld.tscn failed to load")
+	if packed == null:
+		print(JSON.stringify({"ok": false, "errors": _errors.size(), "details": _errors}))
+		quit(1)
+		return
+	var world: Node3D = packed.instantiate() as Node3D
+	root.add_child(world)
+	await physics_frame
+	await physics_frame
+
+	var wb: Node3D = world.get("world_builder") as Node3D
+	var player: Node3D = world.get("player") as Node3D
+	var cs: Node3D = world.get("combat_system") as Node3D
+	var vfx: Node3D = world.get("vfx_factory") as Node3D
+	var hud: CanvasLayer = world.get("hud") as CanvasLayer
+	_assert_true(wb != null, "WorldBuilder missing")
+	_assert_true(player != null, "Player missing")
+	_assert_true(cs != null, "CombatSystem missing")
+	_assert_true(vfx != null, "SkillVfxFactory missing")
+	_assert_true(hud != null, "GameHUD missing")
+	_assert_true(wb.get("main_hall_node") != null, "Main hall missing")
+	_assert_true(wb.get("paifang_node") != null, "Paifang missing")
+	_assert_true((wb.get("npc_nodes") as Dictionary).size() == 4, "Expected 4 Xuanbo NPCs")
+	var enemies_arr: Array = cs.get("enemies") as Array
+	_assert_true(enemies_arr.size() >= 10, "Expected >= 10 monsters across 4 zones")
+
+	# 4. Verify cloak switching (3 cloaks)
+	for i: int in range(3):
+		gs.call("set_cloak", i)
+		_assert_true(int(gs.get("cloak_index")) == i, "Cloak switch failed for index %d" % i)
+
+	# 5. Verify enhancement +0 -> +6 -> +8 -> +10 glow tiers
+	var tier_map: Dictionary = {0: 0, 6: 2, 8: 3, 10: 4}
+	var w_glow: Node = player.get("weapon_glow") as Node
+	for lvl: Variant in tier_map.keys():
+		gs.call("set_enhance_level_preview", int(lvl))
+		await process_frame
+		_assert_true(int(w_glow.call("get_active_tier")) == int(tier_map[lvl]), "Glow tier mismatch at +%d" % int(lvl))
+
+	# 6. Verify Qinggong & Meditate toggles
+	_assert_true(bool(player.call("toggle_qinggong")), "Qinggong failed to turn ON")
+	_assert_true(not bool(player.call("toggle_qinggong")), "Qinggong failed to turn OFF")
+	_assert_true(bool(player.call("toggle_meditate")), "Meditate failed to turn ON")
+	_assert_true(not bool(player.call("toggle_meditate")), "Meditate failed to turn OFF")
+
+	# 7. Verify Job-1 advancement at Level 10
+	gs.set("level", 10)
+	gs.call("recalc_stats", true)
+	_assert_true(bool(gs.call("can_advance_job1")), "Should be eligible for Job-1 at Lv.10")
+	_assert_true(bool(gs.call("advance_job1")), "Job-1 advancement failed")
+	_assert_true(int(gs.get("job_tier")) == 1, "job_tier should be 1 after advancement")
+
+	# 8. Verify switching across all 5 classes & casting ALL 15 skills
+	var target_enemy: Node3D = enemies_arr[0] as Node3D
+	player.global_position = target_enemy.global_position + Vector3(0.0, 0.0, -3.2)
+	cs.call("select_enemy", target_enemy)
+	for cid: String in ["blade", "sword", "spear", "bow", "doctor"]:
+		gs.call("switch_class", cid)
+		await process_frame
+		_assert_true(player.get("current_weapon_node") != null, "Weapon missing after switching to " + cid)
+		target_enemy.call("respawn")
+		cs.call("select_enemy", target_enemy)
+		for slot_num: int in [1, 2, 3]:
+			gs.set("mp", int(gs.get("max_mp")))
+			(gs.get("skill_cooldowns") as Dictionary).clear()
+			var ok_cast: bool = bool(cs.call("cast_skill_slot", slot_num))
+			_assert_true(ok_cast, "Skill cast failed for %s slot %d" % [cid, slot_num])
+			await process_frame
+
+	target_enemy.call("respawn")
+	cs.call("select_enemy", target_enemy)
+	_assert_true(bool(cs.call("cast_basic_attack")), "Basic attack failed")
+
+	# 9. Verify Rage Burst, Level-Up & Enhance VFX hooks + EXP/Loot
+	gs.set("rage", 100.0)
+	_assert_true(bool(gs.call("trigger_rage_burst")), "Rage burst failed when rage=100")
+	vfx.call("spawn_level_up_pillar", player.global_position, true)
+	vfx.call("spawn_enhance_result", player.global_position, 10, true)
+	var kills_before: int = int(gs.get("kills_total"))
+	gs.call("add_exp_and_loot", 500, 300, true, true)
+	_assert_true(int(gs.get("kills_total")) == kills_before + 1, "kills_total did not increment")
+
+	# 10. Verify NPC modal opening
+	hud.call("open_npc_modal", "daojianxiao")
+	_assert_true(bool(hud.call("is_modal_open")), "Daojianxiao modal failed to open")
+	hud.call("close_modal")
+	_assert_true(not bool(hud.call("is_modal_open")), "Modal failed to close")
+
+	var summary: Dictionary = {
+		"ok": _errors.is_empty(),
+		"errors": _errors.size(),
+		"classes": classes.size(),
+		"skills": total_skills,
+		"enemies": enemies_arr.size(),
+		"npcs": (wb.get("npc_nodes") as Dictionary).size(),
+		"slots_checked": required_glbs.size(),
+		"details": _errors,
+	}
+	print(JSON.stringify(summary))
+	quit(0 if _errors.is_empty() else 1)
