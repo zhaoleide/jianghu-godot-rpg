@@ -1,0 +1,115 @@
+name: Build macOS App & Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.8-stable"
+  GODOT_TEMPLATE_DIR: "4.8.stable"
+  APP_NAME: "JianghuRPG"
+
+jobs:
+  build-macos:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot 4.8 Linux CLI & macOS export template
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/godot-dist
+            ~/.local/share/godot/export_templates/4.8.stable
+          key: godot-linux-macos-tpl-${{ env.GODOT_VERSION }}
+
+      - name: Download Godot 4.8 Linux CLI & macOS export template
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/godot-dist "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}"
+          BASE_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}"
+          ENGINE_ZIP="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          echo "Downloading ${ENGINE_ZIP}..."
+          curl -fSL -o "/tmp/godot-dist/${ENGINE_ZIP}" "${BASE_URL}/${ENGINE_ZIP}"
+          unzip -oq "/tmp/godot-dist/${ENGINE_ZIP}" -d /tmp/godot-dist
+          mv "/tmp/godot-dist/Godot_v${GODOT_VERSION}_linux.x86_64" /tmp/godot-dist/godot
+          chmod +x /tmp/godot-dist/godot
+          rm -f "/tmp/godot-dist/${ENGINE_ZIP}"
+
+          echo "Downloading macOS Universal export template..."
+          curl -fSL -o /tmp/godot-dist/templates.tpz "${BASE_URL}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          unzip -oq /tmp/godot-dist/templates.tpz "templates/macos.zip" -d /tmp/godot-dist
+          mv /tmp/godot-dist/templates/macos.zip "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}/macos.zip"
+          rm -rf /tmp/godot-dist/templates /tmp/godot-dist/templates.tpz
+
+      - name: Verify project import & run headless tests
+        run: |
+          set -euo pipefail
+          GODOT_BIN="/tmp/godot-dist/godot"
+          "$GODOT_BIN" --version
+          "$GODOT_BIN" --headless --path . --import --quit
+          "$GODOT_BIN" --headless --path . --script res://tests/headless_verify.gd
+
+      - name: Export macOS Universal .app bundle (.zip)
+        run: |
+          set -euo pipefail
+          GODOT_BIN="/tmp/godot-dist/godot"
+          mkdir -p build
+          OUT_ZIP="build/${APP_NAME}-macOS-universal.zip"
+          "$GODOT_BIN" --headless --path . --export-release "macOS" "$OUT_ZIP"
+          test -f "$OUT_ZIP"
+          unzip -l "$OUT_ZIP" | head -n 25
+          ls -lh build/
+
+      - name: Upload macOS build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JianghuRPG-macOS-universal
+          path: build/${{ env.APP_NAME }}-macOS-universal.zip
+
+      - name: Publish GitHub Release on tag push
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          OUT_ZIP="build/${APP_NAME}-macOS-universal.zip"
+          cat <<'EOF' > /tmp/release_notes.md
+          ## 热血江湖 · Jianghu RPG（Godot 4.8 macOS Universal 通用版）
+
+          直接下载下方 `JianghuRPG-macOS-universal.zip`，解压后即可在 **Apple Silicon (M1–M4)** 与 **Intel Mac** 运行！
+
+          ### 当前版本特性
+          - **视觉与人物重制（Blender 4.0.2 + VRoid CC0 + Forward+）**：Pixiv VRoid Studio CC0 高颜值日韩二次元武侠主角与 4 位泫勃派 NPC、飞檐瓦垄大殿、暖樱桃花、四角望楼、Poly Haven 云天与 HDR Bloom/SSAO 光影
+          - **五职业 30 个经典气功加点树**（按 `K` / `F10` 打开）：四两千金反伤、护身罡气减伤、连环飞舞普攻连击、乾坤挪移、心神凝聚超必杀、长功击力等完整实战触发
+          - **Lv.10 一转 + Lv.35 正派/邪派二转**：找泫勃派门主可体验正/邪二转（含演武直达 Lv.45 正/邪体验按钮）与常驻正邪气场环
+          - **35 个主动武功 + 3D 技能特效**：`F1–F5`（同步 `1–5`）施放武功，`F6` 轻功、`F7` 怒气爆发、`F8` 金创药、`F9` 人参、`F10/K` 气功面板、`Z` 打坐、`C` 切换职业/披风、`F` 与 NPC 对话、`Tab` 锁怪
+
+          ### macOS 首次打开说明（未公证自签名应用）
+          如双击提示“已损坏 / 无法验证开发者”，解压后在终端运行一次即可打开：
+          ```bash
+          xattr -cr "热血江湖 · Jianghu RPG.app"
+          ```
+          （或在访达中右键点击应用 → 打开。）
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$OUT_ZIP" --clobber
+          else
+            gh release create "$TAG" "$OUT_ZIP" \
+              --title "热血江湖 Godot 4.8 ${TAG} (macOS Universal)" \
+              --notes-file /tmp/release_notes.md
+          fi
