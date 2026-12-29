@@ -28,3 +28,27 @@
 ## 参考前作仓库（只读参考）
 - 网页 2.5D 原型：[zhaoleide/cloud-sword-chime](https://github.com/zhaoleide/cloud-sword-chime)
 - Godot 4.8 首轮验证工程：[zhaoleide/cloud-sword-chime-godot](https://github.com/zhaoleide/cloud-sword-chime-godot)（已完成 macOS 自动打包链路与 NPR/槽位验证）
+
+---
+
+## 当前进度（Phase 1 垂直切片 · 方案 A）
+
+- **泫勃派主城与城外 4 大刷怪区**：带手绘无缝贴图与 UV `.glb` 的门主大殿、南门牌坊、刀剑笑铁匠铺、金香玉客栈 + 4 位可交互 NPC；城外灵蛙坡（Lv.2）/ 野猪林（Lv.5）/ 灰狼岭（Lv.8）/ 山贼据点首领（Lv.12）。
+- **五职业 15 个招牌武功特效**：刀客 / 剑客 / 枪客 / 弓手 / 医生可随时切换，各带 3 个高表现力武功（含 10 级一转解锁的 `F3` 绝技）+ 怒气爆发 + 轻功残影 + 多段跳字。
+- **武器强化与门派披风**：刀剑笑 `+0～+10` 强化（`+6` 寒青流光 / `+8` 鎏金紫芒 / `+10` 炽焰龙纹，含演武试光预览）+ 韦大宝 3 款经典披风。
+- **免费美术资产**：6 张手绘无缝贴图与法线、11 个带 UV `.glb`（6 座古建/道具 + 5 把兵器）、5 张 5 头身 Q 版 T-Pose / 怪物设定图（见 [docs/art/tpose/README.md](docs/art/tpose/README.md) 与 [assets/models/README.md](assets/models/README.md)）。
+
+### 操控说明（经典网游内核 + 现代顺滑操控）
+- `WASD` / 方向键 / 鼠标左键点地：移动（带地面点击光圈）
+- `Tab` / 鼠标左键点怪：锁定怪物；`J` 或再次左键点击已锁定怪物：普攻（积攒怒气）
+- 鼠标右键拖拽 / 滚轮：旋转与缩放视角
+- `F1～F10`（同步绑定 `1～9, 0`，免 macOS 按 `Fn`）：武功 / 轻功 / 怒气爆发 / 金创药 / 野生人参 / 打坐 / 换职业 / 角色与热替换槽位面板
+- `F` / `E` 或鼠标左键点击 NPC：交互（门主一转、刀剑笑强化、金香玉客栈、韦大宝披风）；`C`：打开角色/槽位面板
+
+### 本地运行与校验命令
+```bash
+gdlint scripts tests
+godot --headless --path . --import --quit
+godot --headless --path . --script res://tests/headless_verify.gd
+```
+

@@ -1,0 +1,370 @@
+class_name WuxiaRigFactory
+extends RefCounted
+
+## Builds expressive stylized Korean-wuxia characters (hero + NPCs) and animated monsters.
+## Always prefers AssetSlots.try_load_slot(...) first, discovering Skeleton3D + AnimationPlayer
+## and attaching sculpted curved cloak, topknot ribbon, and right-hand WeaponSocket cleanly.
+
+const TOON_SHADER_PATH: String = "res://shaders/wuxia_toon.gdshader"
+const OUTLINE_SHADER_PATH: String = "res://shaders/toon_outline.gdshader"
+
+
+static func _make_toon_mat(
+	col: Color,
+	rim_col: Color = Color(0.95, 0.96, 0.85),
+	rim_str: float = 0.22,
+	rough: float = 0.68,
+	metallic: float = 0.0
+) -> ShaderMaterial:
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = load(TOON_SHADER_PATH) as Shader
+	mat.set_shader_parameter("albedo_color", col)
+	mat.set_shader_parameter("rim_color", rim_col)
+	mat.set_shader_parameter("rim_strength", rim_str)
+	mat.set_shader_parameter("roughness_val", rough)
+	mat.set_shader_parameter("metallic_val", metallic)
+	return mat
+
+
+static func _make_outlined_mesh(mesh: Mesh, mat: Material, outline_width: float = 0.011) -> MeshInstance3D:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	var outline_mat: ShaderMaterial = ShaderMaterial.new()
+	outline_mat.shader = load(OUTLINE_SHADER_PATH) as Shader
+	outline_mat.set_shader_parameter("outline_width", outline_width)
+	outline_mat.set_shader_parameter("outline_color", Color(0.18, 0.13, 0.14, 1.0))
+	if mat is ShaderMaterial:
+		var dup: ShaderMaterial = mat.duplicate() as ShaderMaterial
+		dup.next_pass = outline_mat
+		mi.material_override = dup
+	return mi
+
+
+static func find_first_node(root_node: Node, type_name: String) -> Node:
+	if root_node.get_class() == type_name:
+		return root_node
+	for child: Node in root_node.get_children():
+		var hit: Node = find_first_node(child, type_name)
+		if hit != null:
+			return hit
+	return null
+
+
+static func find_mesh_by_substr(root_node: Node, needle: String) -> MeshInstance3D:
+	if root_node is MeshInstance3D and needle.to_lower() in root_node.name.to_lower():
+		return root_node as MeshInstance3D
+	for child: Node in root_node.get_children():
+		var hit: MeshInstance3D = find_mesh_by_substr(child, needle)
+		if hit != null:
+			return hit
+	return null
+
+
+static func find_bone_name(skel: Skeleton3D, keywords: Array[String], require_side: String = "") -> String:
+	if skel == null:
+		return ""
+	var count: int = skel.get_bone_count()
+	for kw: String in keywords:
+		for i: int in range(count):
+			var bname: String = skel.get_bone_name(i)
+			var low: String = bname.to_lower()
+			if kw in low:
+				if require_side.is_empty():
+					return bname
+				if require_side == "r" and (low.ends_with(".r") or low.ends_with("_r") or "right" in low):
+					return bname
+	return ""
+
+
+static func _attach_bone_prop(
+	skel: Skeleton3D,
+	bone_name: String,
+	prop_node: Node3D,
+	local_pos: Vector3,
+	local_rot_deg: Vector3,
+	prop_scale: Vector3
+) -> Node3D:
+	if skel == null or bone_name.is_empty():
+		return null
+	var ba: BoneAttachment3D = BoneAttachment3D.new()
+	ba.name = "Attach_" + bone_name
+	ba.bone_name = bone_name
+	skel.add_child(ba)
+	var pivot: Node3D = Node3D.new()
+	pivot.position = local_pos
+	pivot.rotation_degrees = local_rot_deg
+	pivot.scale = prop_scale
+	ba.add_child(pivot)
+	if prop_node != null:
+		pivot.add_child(prop_node)
+	return pivot
+
+
+static func build_humanoid_rig(
+	slot_id: String,
+	robe_color: Color,
+	trim_color: Color,
+	hair_color: Color,
+	has_cloak: bool = true,
+	cloak_color: Color = Color(0.12, 0.44, 0.65),
+	target_height: float = 1.72
+) -> Dictionary:
+	var root: Node3D = Node3D.new()
+	root.name = "HumanoidRig"
+
+	var custom: Node3D = AssetSlots.try_load_slot(slot_id, target_height, 1)
+	if custom != null:
+		root.add_child(custom)
+		_style_anime_materials(custom)
+		var skel: Skeleton3D = find_first_node(custom, "Skeleton3D") as Skeleton3D
+		var anim: AnimationPlayer = find_first_node(custom, "AnimationPlayer") as AnimationPlayer
+		var hand_bone: String = find_bone_name(skel, ["r_hand", "middlehand", "hand", "wrist"], "r")
+		var chest_bone: String = find_bone_name(skel, ["upperchest", "chest", "torso", "spine"])
+		var head_bone: String = find_bone_name(skel, ["head"])
+
+		var bone_scale_comp: float = 1.0
+		if skel != null and absf(custom.scale.x) > 0.0001:
+			bone_scale_comp = 1.0 / (custom.scale.x * maxf(skel.scale.x, 0.01))
+
+		var custom_sock: Node3D = Node3D.new()
+		custom_sock.name = "WeaponSocket"
+		custom_sock.position = Vector3(-0.30, target_height * 0.50, 0.22)
+		custom_sock.rotation_degrees = Vector3(44.0, -14.0, 20.0)
+		custom_sock.scale = Vector3.ONE * 1.05
+		root.add_child(custom_sock)
+
+		var cloak_pivot: Node3D = null
+		var cloak_mesh_node: MeshInstance3D = find_mesh_by_substr(custom, "WuxiaCloak")
+		var cloak_trim_node: MeshInstance3D = find_mesh_by_substr(custom, "WuxiaCloakTrim")
+		if has_cloak and cloak_mesh_node == null:
+			var cloak_scene: Node3D = AssetSlots.try_load_slot("props/prop_wuxia_cloak", 0.94, 0)
+			if cloak_scene != null:
+				cloak_pivot = Node3D.new()
+				cloak_pivot.name = "CloakPivot"
+				cloak_pivot.position = Vector3(0.0, target_height * 0.76, -0.10)
+				cloak_pivot.rotation_degrees = Vector3(5.0, 0.0, 0.0)
+				cloak_pivot.add_child(cloak_scene)
+				root.add_child(cloak_pivot)
+				cloak_mesh_node = find_mesh_by_substr(cloak_scene, "WuxiaCloak")
+				cloak_trim_node = find_mesh_by_substr(cloak_scene, "WuxiaCloakTrim")
+				_set_unique_cloak_mats(cloak_mesh_node, cloak_trim_node, cloak_color, trim_color)
+
+		return {
+			"root": root,
+			"body_root": custom,
+			"weapon_socket": custom_sock,
+			"cloak_pivot": cloak_pivot,
+			"cloak_mesh": cloak_mesh_node,
+			"cloak_trim": cloak_trim_node,
+			"anim_player": anim,
+			"skeleton": skel,
+			"hand_bone": hand_bone,
+			"chest_bone": chest_bone,
+			"head_bone": head_bone,
+			"bone_scale_comp": bone_scale_comp,
+			"is_custom": true,
+		}
+
+	# Procedural fallback only if .glb files are missing
+	return _build_procedural_humanoid(root, robe_color, trim_color, hair_color, has_cloak, cloak_color, target_height)
+
+
+static func _set_unique_cloak_mats(
+	cm: MeshInstance3D,
+	ct: MeshInstance3D,
+	cloak_color: Color,
+	trim_color: Color
+) -> void:
+	if cm != null:
+		var m: StandardMaterial3D = StandardMaterial3D.new()
+		m.albedo_color = cloak_color
+		m.roughness = 0.56
+		m.metallic = 0.08
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		cm.material_override = m
+	if ct != null:
+		var tm: StandardMaterial3D = StandardMaterial3D.new()
+		tm.albedo_color = trim_color
+		tm.roughness = 0.28
+		tm.metallic = 0.72
+		tm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ct.material_override = tm
+
+
+static func _style_anime_materials(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		var surf_cnt: int = mi.mesh.get_surface_count() if mi.mesh != null else 0
+		for si: int in range(surf_cnt):
+			var mat: Material = mi.get_active_material(si)
+			if not (mat is StandardMaterial3D):
+				continue
+			var sm: StandardMaterial3D = mat as StandardMaterial3D
+			var mn: String = sm.resource_name.to_lower()
+			var dup: StandardMaterial3D = sm.duplicate() as StandardMaterial3D
+			dup.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+			if "wuxiagarmentgold" not in mn:
+				dup.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				dup.roughness = 0.88 if "hair" not in mn else 0.72
+			if "face_00_skin" in mn or "body_00_skin" in mn:
+				dup.emission_enabled = true
+				dup.emission = Color(1.0, 0.96, 0.92)
+				dup.emission_texture = dup.albedo_texture
+				dup.emission_energy_multiplier = 0.05 if "face" in mn else 0.03
+			elif "eyewhite" in mn or "eyeiris" in mn or "eyehighlight" in mn:
+				dup.emission_enabled = true
+				dup.emission = Color(1.0, 1.0, 1.0)
+				dup.emission_texture = dup.albedo_texture
+				dup.emission_energy_multiplier = 0.16
+			if "eyeiris" in mn:
+				dup.render_priority = 1
+			elif "eyehighlight" in mn or "eyeextra" in mn:
+				dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				dup.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+				dup.cull_mode = BaseMaterial3D.CULL_DISABLED
+				dup.render_priority = 2
+			elif "faceeyeline" in mn or "faceeyelash" in mn or "facebrow" in mn:
+				dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				dup.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+				dup.cull_mode = BaseMaterial3D.CULL_DISABLED
+				dup.render_priority = 3
+			mi.set_surface_override_material(si, dup)
+	for ch: Node in node.get_children():
+		_style_anime_materials(ch)
+
+
+static func update_cloak_visual(rig: Dictionary, cloak_color: Color, trim_color: Color) -> void:
+	var cm: MeshInstance3D = rig.get("cloak_mesh") as MeshInstance3D
+	if cm != null:
+		if cm.material_override is ShaderMaterial:
+			(cm.material_override as ShaderMaterial).set_shader_parameter("albedo_color", cloak_color)
+		elif cm.material_override is StandardMaterial3D:
+			(cm.material_override as StandardMaterial3D).albedo_color = cloak_color
+		else:
+			var dup: StandardMaterial3D = StandardMaterial3D.new()
+			dup.albedo_color = cloak_color
+			dup.roughness = 0.56
+			dup.cull_mode = BaseMaterial3D.CULL_DISABLED
+			cm.material_override = dup
+	var ct: MeshInstance3D = rig.get("cloak_trim") as MeshInstance3D
+	if ct != null:
+		if ct.material_override is ShaderMaterial:
+			(ct.material_override as ShaderMaterial).set_shader_parameter("albedo_color", trim_color)
+		elif ct.material_override is StandardMaterial3D:
+			(ct.material_override as StandardMaterial3D).albedo_color = trim_color
+		else:
+			var tdup: StandardMaterial3D = StandardMaterial3D.new()
+			tdup.albedo_color = trim_color
+			tdup.roughness = 0.28
+			tdup.metallic = 0.72
+			tdup.cull_mode = BaseMaterial3D.CULL_DISABLED
+			ct.material_override = tdup
+
+
+static func build_monster_rig(monster_id: String, slot_id: String, scale_val: float = 1.0) -> Dictionary:
+	var root: Node3D = Node3D.new()
+	root.name = "MonsterRig_" + monster_id
+
+	var target_h: float = 1.25 * scale_val
+	if monster_id == "bandit_boss":
+		target_h = 2.45
+	var custom: Node3D = AssetSlots.try_load_slot(slot_id, target_h, 1)
+	if custom != null:
+		root.add_child(custom)
+		var anim: AnimationPlayer = find_first_node(custom, "AnimationPlayer") as AnimationPlayer
+		var skel: Skeleton3D = find_first_node(custom, "Skeleton3D") as Skeleton3D
+		if monster_id == "bandit_boss":
+			# Give Bandit Boss the sculpted crimson double battle-axe + flowing red cloak
+			var axe: Node3D = AssetSlots.try_load_slot("props/prop_boss_axe", 1.55, 0)
+			if axe != null:
+				axe.position = Vector3(-0.66, 1.22, 0.26)
+				axe.rotation_degrees = Vector3(36.0, -10.0, 22.0)
+				root.add_child(axe)
+			var cloak: Node3D = AssetSlots.try_load_slot("props/prop_wuxia_cloak", 1.38, 0)
+			if cloak != null:
+				cloak.position = Vector3(0.0, 1.76, -0.22)
+				cloak.rotation_degrees = Vector3(10.0, 0.0, 0.0)
+				root.add_child(cloak)
+				var cm: MeshInstance3D = find_mesh_by_substr(cloak, "WuxiaCloak")
+				var ct: MeshInstance3D = find_mesh_by_substr(cloak, "WuxiaCloakTrim")
+				_set_unique_cloak_mats(cm, ct, Color(0.68, 0.09, 0.11), Color(0.95, 0.72, 0.22))
+		return {
+			"root": root,
+			"body": custom,
+			"anim_player": anim,
+			"skeleton": skel,
+			"is_custom": true,
+		}
+
+	var body: Node3D = Node3D.new()
+	body.name = "MonsterBody"
+	root.add_child(body)
+	var fallback_sph: SphereMesh = SphereMesh.new()
+	fallback_sph.radius = 0.5
+	var fm: MeshInstance3D = _make_outlined_mesh(fallback_sph, _make_toon_mat(Color(0.24, 0.68, 0.36)))
+	fm.position = Vector3(0.0, 0.5, 0.0)
+	body.add_child(fm)
+	body.scale = Vector3.ONE * scale_val
+	return {"root": root, "body": body, "anim_player": null, "skeleton": null, "is_custom": false}
+
+
+static func _build_procedural_humanoid(
+	root: Node3D,
+	robe_color: Color,
+	trim_color: Color,
+	hair_color: Color,
+	has_cloak: bool,
+	cloak_color: Color,
+	target_height: float
+) -> Dictionary:
+	var body_root: Node3D = Node3D.new()
+	body_root.name = "BodyRoot"
+	root.add_child(body_root)
+	var skin_mat: ShaderMaterial = _make_toon_mat(Color(0.99, 0.87, 0.76))
+	var robe_mat: ShaderMaterial = _make_toon_mat(robe_color)
+	var trim_mat: ShaderMaterial = _make_toon_mat(trim_color)
+	var hair_mat: ShaderMaterial = _make_toon_mat(hair_color)
+	var torso: CapsuleMesh = CapsuleMesh.new()
+	torso.radius = 0.22
+	torso.height = 0.85
+	var t_mi: MeshInstance3D = _make_outlined_mesh(torso, robe_mat)
+	t_mi.position = Vector3(0.0, 0.78, 0.0)
+	body_root.add_child(t_mi)
+	var head: SphereMesh = SphereMesh.new()
+	head.radius = 0.24
+	var h_mi: MeshInstance3D = _make_outlined_mesh(head, skin_mat)
+	h_mi.position = Vector3(0.0, 1.38, 0.0)
+	body_root.add_child(h_mi)
+	var cap: SphereMesh = SphereMesh.new()
+	cap.radius = 0.25
+	var c_mi: MeshInstance3D = _make_outlined_mesh(cap, hair_mat)
+	c_mi.position = Vector3(0.0, 1.46, -0.02)
+	body_root.add_child(c_mi)
+	var cloak_pivot: Node3D = Node3D.new()
+	cloak_pivot.position = Vector3(0.0, 1.05, -0.20)
+	body_root.add_child(cloak_pivot)
+	var cloak_mesh_node: MeshInstance3D = null
+	if has_cloak:
+		var c_box: BoxMesh = BoxMesh.new()
+		c_box.size = Vector3(0.56, 0.84, 0.04)
+		cloak_mesh_node = _make_outlined_mesh(c_box, _make_toon_mat(cloak_color))
+		cloak_mesh_node.position = Vector3(0.0, -0.42, -0.04)
+		cloak_pivot.add_child(cloak_mesh_node)
+	var weapon_socket: Node3D = Node3D.new()
+	weapon_socket.name = "WeaponSocket"
+	weapon_socket.position = Vector3(0.38, 0.78, 0.14)
+	body_root.add_child(weapon_socket)
+	body_root.scale = Vector3.ONE * (target_height / 1.72)
+	var _unused_trim: ShaderMaterial = trim_mat
+	return {
+		"root": root,
+		"body_root": body_root,
+		"weapon_socket": weapon_socket,
+		"cloak_pivot": cloak_pivot,
+		"cloak_mesh": cloak_mesh_node,
+		"cloak_trim": null,
+		"anim_player": null,
+		"skeleton": null,
+		"is_custom": false,
+	}
