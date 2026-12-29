@@ -280,6 +280,52 @@ func _run_tests() -> void:
 	_assert_true(int(gs.get("silver")) == 12345, "Loaded silver mismatch after save/load round-trip")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_save))
 
+	# 13. Phase 3C: Verify 3 switchable maps, 17 monster types (64 spawns), portals, World Map & Quests
+	var qs: Node = root.get_node_or_null("QuestSystem")
+	_assert_true(qs != null, "QuestSystem autoload missing")
+	var map_cnt: int = (qs.get("maps_list") as Array).size()
+	var mon_types: int = int(qs.call("get_total_monster_types"))
+	var mon_spawns: int = int(qs.call("get_total_monster_spawns"))
+	var quest_cnt: int = (qs.get("quests_list") as Array).size()
+	_assert_true(map_cnt == 3, "Expected 3 switchable maps, got %d" % map_cnt)
+	_assert_true(mon_types == 17, "Expected 17 monster types, got %d" % mon_types)
+	_assert_true(mon_spawns >= 60, "Expected >= 60 total monster spawns, got %d" % mon_spawns)
+	_assert_true(quest_cnt == 6, "Expected 6 main quests, got %d" % quest_cnt)
+
+	# Switch Xuanbo -> Liuzheng -> Sanxie -> Xuanbo and verify monsters/portals/NPCs rebuild cleanly
+	world.call("switch_map", "liuzheng")
+	await physics_frame
+	_assert_true(str(qs.get("current_map_id")) == "liuzheng", "Failed switching to liuzheng")
+	_assert_true((cs.get("enemies") as Array).size() == 15, "Expected 15 monsters in liuzheng")
+	_assert_true((wb.get("portal_nodes") as Array).size() == 2, "Expected 2 portals in liuzheng")
+
+	world.call("switch_map", "sanxie")
+	await physics_frame
+	_assert_true(str(qs.get("current_map_id")) == "sanxie", "Failed switching to sanxie")
+	_assert_true((cs.get("enemies") as Array).size() == 15, "Expected 15 monsters in sanxie")
+
+	world.call("switch_map", "xuanbo")
+	await physics_frame
+	_assert_true(str(qs.get("current_map_id")) == "xuanbo", "Failed returning to xuanbo")
+	_assert_true((cs.get("enemies") as Array).size() == 34, "Expected 34 monsters in expanded xuanbo")
+
+	# Verify quest tracking & reward claim
+	qs.call("on_enemy_killed", "frog")
+	qs.call("on_enemy_killed", "frog")
+	qs.call("on_enemy_killed", "frog")
+	_assert_true(bool(qs.call("is_quest_complete", "q1_south_frogs")), "q1_south_frogs should complete after 3 frogs")
+	var gold_pre_q: int = int(gs.get("silver"))
+	_assert_true(bool(qs.call("claim_quest", "q1_south_frogs")), "Failed claiming q1_south_frogs")
+	_assert_true(int(gs.get("silver")) > gold_pre_q, "Claiming quest did not award silver")
+
+	# Verify World Map & Quest modals open cleanly
+	hud.call("open_world_map_modal")
+	_assert_true(bool(hud.call("is_modal_open")), "World Map modal failed to open")
+	hud.call("close_modal")
+	hud.call("open_quest_modal")
+	_assert_true(bool(hud.call("is_modal_open")), "Quest modal failed to open")
+	hud.call("close_modal")
+
 	var summary: Dictionary = {
 		"ok": _errors.is_empty(),
 		"errors": _errors.size(),
@@ -287,7 +333,11 @@ func _run_tests() -> void:
 		"qigong": total_qigong,
 		"skills": total_skills,
 		"equip_templates": templates_cnt,
-		"enemies": enemies_arr.size(),
+		"maps": map_cnt,
+		"monster_types": mon_types,
+		"monster_spawns": mon_spawns,
+		"quests": quest_cnt,
+		"enemies": (cs.get("enemies") as Array).size(),
 		"npcs": (wb.get("npc_nodes") as Dictionary).size(),
 		"slots_checked": required_glbs.size(),
 		"details": _errors,

@@ -1,7 +1,8 @@
 class_name MinimapWidget
 extends Control
 
-## Fog-free live minimap showing Xuanbo Town plaza, South Gate road, NPCs, monsters, and player heading.
+## Fog-free live minimap supporting all 3 Phase 3C regions (4x Xuanbo, Liuzheng, Sanxie),
+## 4 cardinal roads, eastern mountain creek, 3D teleport portals, NPCs, monsters, and player.
 
 var player: Node3D = null
 var combat_system: CombatSystem = null
@@ -18,58 +19,77 @@ func _process(_delta: float) -> void:
 
 
 func _world_to_map(wx: float, wz: float) -> Vector2:
-	# Map covers x: [-40..40], z: [-32..88]
-	var nx: float = (wx + 40.0) / 80.0
-	var nz: float = (wz + 32.0) / 120.0
+	# Expanded 4x view covering x: [-115..115], z: [-115..115]
+	var nx: float = (wx + 115.0) / 230.0
+	var nz: float = (wz + 115.0) / 230.0
 	return Vector2(clampf(nx, 0.04, 0.96) * size.x, clampf(nz, 0.04, 0.96) * size.y)
 
 
 func _draw() -> void:
-	# Lush emerald hills backdrop (zero fog of war!)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.24, 0.56, 0.30, 0.94), true)
+	var mid: String = QuestSystem.current_map_id
+	var bg_col: Color = Color(0.24, 0.56, 0.30, 0.94)
+	if mid == "liuzheng":
+		bg_col = Color(0.16, 0.54, 0.42, 0.94)
+	elif mid == "sanxie":
+		bg_col = Color(0.46, 0.24, 0.20, 0.94)
+	draw_rect(Rect2(Vector2.ZERO, size), bg_col, true)
 
-	# Dirt road south out of Paifang
-	var road_top: Vector2 = _world_to_map(-4.0, 29.0)
-	var road_bot: Vector2 = _world_to_map(4.0, 80.0)
-	draw_rect(Rect2(road_top, road_bot - road_top), Color(0.74, 0.63, 0.44, 0.92), true)
+	# Eastern mountain creek ribbon (Xuanbo & Liuzheng)
+	var mdata: Dictionary = QuestSystem.get_map_data(mid)
+	if bool(mdata.get("has_river", false)):
+		var r_top: Vector2 = _world_to_map(43.0, -110.0)
+		var r_bot: Vector2 = _world_to_map(53.0, 110.0)
+		draw_rect(Rect2(r_top, r_bot - r_top), Color(0.22, 0.72, 0.88, 0.85), true)
 
-	# Xuanbo cream flagstone plaza
+	# 4 cardinal roads (N / S / E / W)
+	var road_c: Color = Color(0.74, 0.63, 0.44, 0.86)
+	var ns_tl: Vector2 = _world_to_map(-4.0, -102.0)
+	var ns_br: Vector2 = _world_to_map(4.0, 102.0)
+	draw_rect(Rect2(ns_tl, ns_br - ns_tl), road_c, true)
+	var ew_tl: Vector2 = _world_to_map(-95.0, -4.0)
+	var ew_br: Vector2 = _world_to_map(95.0, 4.0)
+	draw_rect(Rect2(ew_tl, ew_br - ew_tl), road_c, true)
+
+	# Central walled fortress / town plaza
 	var tl: Vector2 = _world_to_map(-29.0, -29.0)
 	var br: Vector2 = _world_to_map(29.0, 29.0)
 	draw_rect(Rect2(tl, br - tl), Color(0.84, 0.77, 0.60, 0.96), true)
 	draw_rect(Rect2(tl, br - tl), Color(0.54, 0.32, 0.22, 0.95), false, 2.0)
 
-	# Landmark building rectangles
-	draw_rect(Rect2(_world_to_map(-8.0, -25.0), Vector2(36, 16)), Color(0.88, 0.68, 0.22), true)
-	draw_rect(Rect2(_world_to_map(15.0, -1.0), Vector2(18, 12)), Color(0.22, 0.64, 0.74), true)
-	draw_rect(Rect2(_world_to_map(-24.0, -1.0), Vector2(18, 14)), Color(0.22, 0.64, 0.74), true)
-	draw_rect(Rect2(_world_to_map(-6.0, 27.0), Vector2(26, 6)), Color(0.84, 0.26, 0.22), true)
+	# Teleport portals (cyan / crimson circles)
+	for p: Variant in mdata.get("portals", []) as Array:
+		if not (p is Dictionary):
+			continue
+		var parr: Array = (p as Dictionary).get("pos", [0.0, 0.0]) as Array
+		var pp: Vector2 = _world_to_map(float(parr[0]), float(parr[1]))
+		var pcol: Color = Color.from_string(str((p as Dictionary).get("color", "#44e8ff")), Color.CYAN)
+		draw_circle(pp, 4.2, pcol)
+		draw_circle(pp, 2.0, Color.WHITE)
 
-	# Live monsters (orange/red dots, big crimson star dot for Boss)
+	# Live monsters (orange/red dots, big crimson-gold marker for Boss)
 	if combat_system != null:
 		for e: EnemyActor in combat_system.enemies:
 			if not is_instance_valid(e) or not e.is_alive:
 				continue
 			var mp: Vector2 = _world_to_map(e.global_position.x, e.global_position.z)
 			if e.is_boss:
-				draw_circle(mp, 5.5, Color(1.0, 0.2, 0.16))
-				draw_circle(mp, 2.5, Color(1.0, 0.9, 0.35))
+				draw_circle(mp, 4.8, Color(1.0, 0.18, 0.16))
+				draw_circle(mp, 2.2, Color(1.0, 0.92, 0.35))
 			else:
-				draw_circle(mp, 3.0, Color(1.0, 0.45, 0.22))
+				draw_circle(mp, 2.4, Color(1.0, 0.45, 0.22))
 
-	# NPCs (golden markers)
+	# NPCs (golden dots)
 	if world_builder != null:
 		for k: Variant in world_builder.npc_nodes.keys():
 			var npc: Node3D = world_builder.npc_nodes[k] as Node3D
 			if is_instance_valid(npc):
 				var np: Vector2 = _world_to_map(npc.global_position.x, npc.global_position.z)
-				draw_circle(np, 3.8, Color(1.0, 0.88, 0.24))
+				draw_circle(np, 3.2, Color(1.0, 0.88, 0.24))
 
-	# Player position arrow
+	# Player position indicator
 	if player != null:
 		var pp: Vector2 = _world_to_map(player.global_position.x, player.global_position.z)
-		draw_circle(pp, 4.8, Color(0.18, 0.92, 1.0))
-		draw_circle(pp, 2.4, Color.WHITE)
+		draw_circle(pp, 4.6, Color(0.18, 0.92, 1.0))
+		draw_circle(pp, 2.2, Color.WHITE)
 
-	# Gold border frame
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.90, 0.72, 0.30, 1.0), false, 2.5)

@@ -1,0 +1,82 @@
+{
+  "quests": [
+    {
+      "id": "q1_south_frogs",
+      "title": "新手历练：南门清蛙",
+      "desc": "前往泫勃派南门外，击杀 3 只【巨臂灵蛙】或【狂躁野猫】。",
+      "type": "kill_any",
+      "targets": ["frog", "wild_cat"],
+      "required": 3,
+      "reward_exp": 280,
+      "reward_gold": 450,
+      "reward_enhance_stones": 2,
+      "reward_stone_id": "jade_hp",
+      "reward_item_id": ""
+    },
+    {
+      "id": "q2_boar_woods",
+      "title": "东郊除害：野猪与红狐",
+      "desc": "击杀 4 只【狂暴野猪】或东郊溪桥外的【红尾灵狐】。",
+      "type": "kill_any",
+      "targets": ["boar", "red_fox"],
+      "required": 4,
+      "reward_exp": 680,
+      "reward_gold": 850,
+      "reward_enhance_stones": 3,
+      "reward_stone_id": "diamond_atk",
+      "reward_item_id": "neck_10"
+    },
+    {
+      "id": "q3_job1",
+      "title": "十级一转：拜见门主",
+      "desc": "提升至 Lv.10 并回泫勃派找【门主】完成一转晋升。",
+      "type": "job_tier",
+      "targets": [],
+      "required": 1,
+      "reward_exp": 1200,
+      "reward_gold": 1500,
+      "reward_enhance_stones": 4,
+      "reward_stone_id": "lucky_charm",
+      "reward_item_id": "ear_15"
+    },
+    {
+      "id": "q4_bandit_boss",
+      "title": "剿灭山贼：血斧首领",
+      "desc": "击败泫勃派据点的 Boss【血斧山贼首领】1 次。",
+      "type": "kill_any",
+      "targets": ["bandit_boss"],
+      "required": 1,
+      "reward_exp": 3600,
+      "reward_gold": 3200,
+      "reward_enhance_stones": 5,
+      "reward_stone_id": "diamond_wugong",
+      "reward_item_id": "ring_35"
+    },
+    {
+      "id": "q5_job2",
+      "title": "三十五级：正邪二转抉择",
+      "desc": "达到 Lv.35 并找门主 / 关主选择【正派】或【邪派】完成二转。",
+      "type": "job_tier",
+      "targets": [],
+      "required": 2,
+      "reward_exp": 6500,
+      "reward_gold": 5500,
+      "reward_enhance_stones": 6,
+      "reward_stone_id": "diamond_qigong",
+      "reward_item_id": "ear_35"
+    },
+    {
+      "id": "q6_frontier_boss",
+      "title": "关外决战：讨伐 50 级霸主",
+      "desc": "按 M 打开大地图传送至【柳正关】或【三邪关】，讨伐【铁甲山贼王】或【赤炎巨魔】！",
+      "type": "kill_any",
+      "targets": ["iron_bandit_king", "flame_demon_lord"],
+      "required": 1,
+      "reward_exp": 15000,
+      "reward_gold": 12000,
+      "reward_enhance_stones": 10,
+      "reward_stone_id": "guard_charm",
+      "reward_item_id": "ear_50"
+    }
+  ]
+}

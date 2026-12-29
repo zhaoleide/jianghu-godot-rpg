@@ -40,14 +40,34 @@ func _on_defense_proc(proc_type: String, amount: int, attacker: Node3D) -> void:
 			GameState.add_log("触发【四两千金】，反弹 %d 点伤害！" % amount, "#ff8855")
 
 
-func _spawn_all_zones() -> void:
-	for data: Dictionary in GameState.monsters_data:
+func _spawn_all_zones(map_id: String = "") -> void:
+	var md: Dictionary = QuestSystem.get_map_data(map_id)
+	var m_list: Array = md.get("monsters", GameState.monsters_data) as Array
+	for item: Variant in m_list:
+		if not (item is Dictionary):
+			continue
+		var data: Dictionary = item as Dictionary
 		var spawns: Array = data.get("spawns", []) as Array
 		for s: Variant in spawns:
 			if s is Array and (s as Array).size() >= 2:
 				var sa: Array = s as Array
 				var pos: Vector3 = Vector3(float(sa[0]), 0.0, float(sa[1]))
 				spawn_enemy(data, pos)
+
+
+func reload_for_map(map_id: String) -> void:
+	select_enemy(null)
+	_respawn_timers.clear()
+	_target_cycle_idx = 0
+	for e: EnemyActor in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	enemies.clear()
+	for d: LootDrop3D in loot_drops:
+		if is_instance_valid(d):
+			d.queue_free()
+	loot_drops.clear()
+	_spawn_all_zones(map_id)
 
 
 func spawn_enemy(data: Dictionary, pos: Vector3) -> EnemyActor:
@@ -320,6 +340,7 @@ func _on_enemy_defeated(enemy: EnemyActor) -> void:
 		loot_note += " 金创药+1"
 	GameState.add_log("击败【%s】！%s" % [enemy.display_name, loot_note], "#ffe07d")
 	GameState.add_rage(14.0 if not enemy.is_boss else 40.0)
+	QuestSystem.on_enemy_killed(enemy.monster_id)
 	JianghuAudio.play_heavy_hit()
 
 	var drops: Array[Dictionary] = InventorySystem.roll_monster_drop(enemy.level, enemy.is_boss)

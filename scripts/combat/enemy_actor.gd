@@ -60,7 +60,11 @@ func setup(data: Dictionary, spawn_pos: Vector3, player_ref: Node3D) -> void:
 	_player_ref = player_ref
 
 	var rig: Dictionary = WuxiaRigFactory.build_monster_rig(
-		monster_id, str(data.get("slot", "enemies/" + monster_id)), float(data.get("scale", 1.0))
+		monster_id,
+		str(data.get("slot", "enemies/" + monster_id)),
+		float(data.get("scale", 1.0)),
+		str(data.get("tint", "")),
+		is_boss
 	)
 	_rig_body = rig["root"] as Node3D
 	add_child(_rig_body)
@@ -214,15 +218,21 @@ func _process(delta: float) -> void:
 		_select_ring.rotate_y(delta * 1.3)
 
 	var moving: bool = false
-	if _player_ref != null and _player_ref.global_position.z > 33.5:
+	var player_outside_town: bool = (
+		_player_ref != null
+		and maxf(absf(_player_ref.global_position.x), absf(_player_ref.global_position.z)) > 31.5
+	)
+	if player_outside_town:
 		var dist_to_player: float = global_position.distance_to(_player_ref.global_position)
 		if dist_to_player <= aggro_range and global_position.distance_to(home_pos) < 18.0:
 			var dir: Vector3 = _player_ref.global_position - global_position
 			dir.y = 0.0
 			if dir.length() > attack_range:
 				var step_dir: Vector3 = dir.normalized()
-				position += step_dir * speed * delta
-				moving = true
+				var next_pos: Vector3 = position + step_dir * speed * delta
+				if maxf(absf(next_pos.x), absf(next_pos.z)) > 31.5:
+					position = next_pos
+					moving = true
 				if _rig_body != null:
 					_rig_body.rotation.y = atan2(step_dir.x, step_dir.z)
 			elif _attack_cd <= 0.0:
@@ -241,7 +251,6 @@ func _process(delta: float) -> void:
 		else:
 			_play_clip(_clip_idle, 1.0)
 
-	position.z = maxf(position.z, 34.5)
 	position.y = TerrainHeight.get_height(position.x, position.z)
 
 

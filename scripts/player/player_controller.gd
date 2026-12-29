@@ -319,8 +319,9 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	var clamped_x: float = clampf(global_position.x, -78.0, 78.0)
-	var clamped_z: float = clampf(global_position.z, -27.5, 86.0)
+	var bounds: Array = QuestSystem.get_map_data().get("walk_bounds", [-150.0, 150.0, -150.0, 150.0]) as Array
+	var clamped_x: float = clampf(global_position.x, float(bounds[0]), float(bounds[1]))
+	var clamped_z: float = clampf(global_position.z, float(bounds[2]), float(bounds[3]))
 	if clamped_x != global_position.x or clamped_z != global_position.z:
 		global_position.x = clamped_x
 		global_position.z = clamped_z

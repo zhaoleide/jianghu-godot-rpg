@@ -544,6 +544,9 @@ func save_game(path: String = SAVE_PATH) -> bool:
 		"stones": stones,
 		"auto_hp_pct": auto_hp_pct,
 		"auto_mp_pct": auto_mp_pct,
+		"current_map_id": QuestSystem.current_map_id,
+		"quest_progress": QuestSystem.quest_progress,
+		"quest_claimed": QuestSystem.quest_claimed,
 	}
 	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
@@ -584,6 +587,11 @@ func load_game(path: String = SAVE_PATH) -> bool:
 	stones = (d.get("stones", {}) as Dictionary).duplicate(true)
 	auto_hp_pct = int(d.get("auto_hp_pct", 45))
 	auto_mp_pct = int(d.get("auto_mp_pct", 30))
+	if d.has("quest_progress"):
+		QuestSystem.quest_progress = (d.get("quest_progress", {}) as Dictionary).duplicate(true)
+	if d.has("quest_claimed"):
+		QuestSystem.quest_claimed = (d.get("quest_claimed", {}) as Dictionary).duplicate(true)
+	QuestSystem.quests_changed.emit()
 	_sync_to_game_state()
 	GameState.recalc_stats(true)
 	GameState.class_changed.emit(GameState.class_id)

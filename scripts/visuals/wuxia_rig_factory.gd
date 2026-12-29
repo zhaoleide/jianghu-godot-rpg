@@ -319,20 +319,27 @@ static func _apply_weapon_tint_recursive(node: Node, tint_col: Color, rarity: St
 		_apply_weapon_tint_recursive(ch, tint_col, rarity)
 
 
-static func build_monster_rig(monster_id: String, slot_id: String, scale_val: float = 1.0) -> Dictionary:
+static func build_monster_rig(
+	monster_id: String,
+	slot_id: String,
+	scale_val: float = 1.0,
+	tint_hex: String = "",
+	is_boss_mob: bool = false
+) -> Dictionary:
 	var root: Node3D = Node3D.new()
 	root.name = "MonsterRig_" + monster_id
 
-	var target_h: float = 1.25 * scale_val
-	if monster_id == "bandit_boss":
-		target_h = 2.45
+	var boss_flag: bool = is_boss_mob or monster_id == "bandit_boss"
+	var target_h: float = (2.45 * clampf(scale_val / 1.55, 0.9, 1.25)) if boss_flag else (1.28 * scale_val)
 	var custom: Node3D = AssetSlots.try_load_slot(slot_id, target_h, 1)
 	if custom != null:
 		root.add_child(custom)
+		if not tint_hex.is_empty():
+			var tcol: Color = Color.from_string(tint_hex, Color.WHITE)
+			_tint_monster_recursive(custom, tcol, boss_flag)
 		var anim: AnimationPlayer = find_first_node(custom, "AnimationPlayer") as AnimationPlayer
 		var skel: Skeleton3D = find_first_node(custom, "Skeleton3D") as Skeleton3D
-		if monster_id == "bandit_boss":
-			# Give Bandit Boss the sculpted crimson double battle-axe + flowing red cloak
+		if boss_flag:
 			var axe: Node3D = AssetSlots.try_load_slot("props/prop_boss_axe", 1.55, 0)
 			if axe != null:
 				axe.position = Vector3(-0.66, 1.22, 0.26)
@@ -345,7 +352,10 @@ static func build_monster_rig(monster_id: String, slot_id: String, scale_val: fl
 				root.add_child(cloak)
 				var cm: MeshInstance3D = find_mesh_by_substr(cloak, "WuxiaCloak")
 				var ct: MeshInstance3D = find_mesh_by_substr(cloak, "WuxiaCloakTrim")
-				_set_unique_cloak_mats(cm, ct, Color(0.68, 0.09, 0.11), Color(0.95, 0.72, 0.22))
+				var c_col: Color = Color(0.16, 0.42, 0.78) if monster_id == "iron_bandit_king" else (
+					Color(0.82, 0.14, 0.08) if monster_id == "flame_demon_lord" else Color(0.68, 0.09, 0.11)
+				)
+				_set_unique_cloak_mats(cm, ct, c_col, Color(0.95, 0.72, 0.22))
 		return {
 			"root": root,
 			"body": custom,
@@ -364,6 +374,24 @@ static func build_monster_rig(monster_id: String, slot_id: String, scale_val: fl
 	body.add_child(fm)
 	body.scale = Vector3.ONE * scale_val
 	return {"root": root, "body": body, "anim_player": null, "skeleton": null, "is_custom": false}
+
+
+static func _tint_monster_recursive(node: Node, tint_col: Color, glow_boss: bool) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		var surf_cnt: int = mi.mesh.get_surface_count() if mi.mesh != null else 0
+		for si: int in range(surf_cnt):
+			var mat: Material = mi.get_active_material(si)
+			if mat is StandardMaterial3D:
+				var dup: StandardMaterial3D = (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+				dup.albedo_color = dup.albedo_color.lerp(tint_col, 0.62)
+				if glow_boss:
+					dup.emission_enabled = true
+					dup.emission = tint_col
+					dup.emission_energy_multiplier = 0.25
+				mi.set_surface_override_material(si, dup)
+	for ch: Node in node.get_children():
+		_tint_monster_recursive(ch, tint_col, glow_boss)
 
 
 static func _build_procedural_humanoid(

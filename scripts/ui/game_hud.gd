@@ -8,6 +8,7 @@ signal hotbar_triggered(slot_num: int)
 signal quick_enhance_requested(target_lvl: int)
 signal job1_requested
 signal job2_requested(faction_id: String)
+signal map_switch_requested(map_id: String)
 
 var player: PlayerController = null
 var combat_system: CombatSystem = null
@@ -22,6 +23,7 @@ var _mp_bar: ProgressBar = null
 var _rage_bar: ProgressBar = null
 var _exp_bar: ProgressBar = null
 var _loot_lbl: Label = null
+var _map_title_lbl: Label = null
 var _quest_lbl: Label = null
 var _target_panel: PanelContainer = null
 var _target_name_lbl: Label = null
@@ -64,6 +66,8 @@ func _ready() -> void:
 	GameState.qigong_changed.connect(_refresh_hud)
 	InventorySystem.equipment_changed.connect(_refresh_hud)
 	InventorySystem.inventory_changed.connect(_refresh_hud)
+	QuestSystem.map_changed.connect(func(_m: String) -> void: _refresh_hud())
+	QuestSystem.quests_changed.connect(_refresh_hud)
 	GameState.target_changed.connect(func(_t: Node3D) -> void: _refresh_target())
 	GameState.log_added.connect(_append_log)
 	_refresh_hud()
@@ -166,12 +170,12 @@ func _build_minimap_and_quest(parent: Control) -> void:
 	vb.add_theme_constant_override("separation", 6)
 	panel.add_child(vb)
 
-	var map_title: Label = Label.new()
-	map_title.text = "泫勃派 · 无迷雾小地图"
-	map_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	map_title.add_theme_font_size_override("font_size", 13)
-	map_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
-	vb.add_child(map_title)
+	_map_title_lbl = Label.new()
+	_map_title_lbl.text = "泫勃派全境 · 无迷雾小地图"
+	_map_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_map_title_lbl.add_theme_font_size_override("font_size", 13)
+	_map_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
+	vb.add_child(_map_title_lbl)
 
 	_minimap = MinimapWidget.new()
 	vb.add_child(_minimap)
@@ -184,7 +188,7 @@ func _build_minimap_and_quest(parent: Control) -> void:
 	vb.add_child(_quest_lbl)
 
 	var hint_lbl: Label = Label.new()
-	hint_lbl.text = "WASD/左键走 · Tab锁怪 · B背包 · K气功 · G拾取 · F交互 · C职业"
+	hint_lbl.text = "M大地图 · L任务 · H回城 · B背包 · K气功 · G拾取 · F交互 · C职业"
 	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_lbl.add_theme_font_size_override("font_size", 11)
 	hint_lbl.add_theme_color_override("font_color", Color(0.72, 0.86, 0.92))
@@ -321,8 +325,11 @@ func _refresh_hud() -> void:
 		GameState.enhance_level, GameState.get_faction_label(),
 		InventorySystem.bag.size(), InventorySystem.MAX_BAG_SLOTS
 	]
+	if _map_title_lbl != null:
+		var m_name: String = str(QuestSystem.get_map_data().get("name", "泫勃派全境"))
+		_map_title_lbl.text = "%s · 小地图" % m_name
 	if _quest_lbl != null:
-		_quest_lbl.text = GameState.get_quest_summary()
+		_quest_lbl.text = QuestSystem.get_hud_tracker_text()
 	_refresh_hotbar_cooldowns()
 
 
@@ -392,7 +399,7 @@ func open_npc_modal(npc_id: String) -> void:
 	match npc_id:
 		"daojianxiao":
 			_open_smith_modal()
-		"xuanbo_master":
+		"xuanbo_master", "liuzheng_master", "sanxie_master":
 			_open_master_modal()
 		"jinxiangyu":
 			_open_inn_modal()
@@ -400,6 +407,98 @@ func open_npc_modal(npc_id: String) -> void:
 			_open_shop_modal()
 		_:
 			open_character_modal()
+
+
+func open_world_map_modal() -> void:
+	if is_modal_open() and _current_modal_id == "world_map":
+		close_modal()
+		return
+	var cur_id: String = QuestSystem.current_map_id
+	_reset_modal(
+		"world_map",
+		"江湖大地图 · 三大区域传送（%d 种怪物 / %d 刷怪点）" % [
+			QuestSystem.get_total_monster_types(), QuestSystem.get_total_monster_spawns()
+		]
+	)
+	_add_modal_label("按 M 随时打开大地图，按 H 使用回城符瞬间回泫勃派，或左键点击城内【3D 传送阵】直达！", Color(0.75, 0.96, 1.0))
+
+	for m: Dictionary in QuestSystem.maps_list:
+		var mid: String = str(m.get("id", ""))
+		var mname: String = str(m.get("name", mid))
+		var msub: String = str(m.get("subtitle", ""))
+		var m_names: PackedStringArray = []
+		for mon: Variant in m.get("monsters", []) as Array:
+			if mon is Dictionary:
+				var md: Dictionary = mon as Dictionary
+				var tag: String = "★" if bool(md.get("is_boss", false)) else ""
+				m_names.append("%s%s(Lv.%d)" % [tag, str(md.get("name", "")), int(md.get("level", 1))])
+		var col: Color = Color(0.55, 0.98, 1.0) if mid == "liuzheng" else (
+			Color(1.0, 0.56, 0.62) if mid == "sanxie" else Color(1.0, 0.90, 0.52)
+		)
+		_add_modal_label("【%s】 — %s\n驻守怪物：%s" % [mname, msub, "、".join(m_names)], col)
+
+		var tb: Button = Button.new()
+		tb.text = "✓ 当前所在区域" if mid == cur_id else "★ 立即传送至【%s】" % mname
+		tb.disabled = mid == cur_id
+		var dest_id: String = mid
+		tb.pressed.connect(func() -> void:
+			map_switch_requested.emit(dest_id)
+		)
+		_modal_body.add_child(tb)
+
+	var ret_btn: Button = Button.new()
+	ret_btn.text = "回城符：立刻返回【泫勃派中心广场】(快捷键 H)"
+	ret_btn.pressed.connect(func() -> void:
+		map_switch_requested.emit("xuanbo")
+	)
+	_modal_body.add_child(ret_btn)
+
+
+func open_quest_modal() -> void:
+	if is_modal_open() and _current_modal_id == "quests":
+		close_modal()
+		return
+	_reset_modal("quests", "江湖主线 & 转职任务链（Lv.1–50）")
+	_add_modal_label("按 L 随时查看任务进度并领取丰厚经验、银两、合成石与极品装备奖励！", Color(0.78, 0.96, 1.0))
+
+	for q: Dictionary in QuestSystem.quests_list:
+		var qid: String = str(q.get("id", ""))
+		var title: String = str(q.get("title", ""))
+		var desc: String = str(q.get("desc", ""))
+		var req: int = int(q.get("required", 1))
+		var cur: int = mini(QuestSystem.get_quest_count(qid), req)
+		var claimed: bool = QuestSystem.is_quest_claimed(qid)
+		var ready: bool = (not claimed) and (cur >= req)
+
+		var row: HBoxContainer = HBoxContainer.new()
+		_modal_body.add_child(row)
+		var lbl: Label = Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.add_theme_font_size_override("font_size", 12)
+		var st_tag: String = "[已完成]" if claimed else ("[可领奖!]" if ready else "[%d/%d]" % [cur, req])
+		lbl.text = "%s %s\n%s（奖 EXP+%d 银两+%d 强化石×%d）" % [
+			st_tag, title, desc, int(q.get("reward_exp", 0)),
+			int(q.get("reward_gold", 0)), int(q.get("reward_enhance_stones", 0))
+		]
+		lbl.add_theme_color_override(
+			"font_color", Color(0.58, 0.72, 0.62) if claimed else (
+				Color(1.0, 0.92, 0.42) if ready else Color(0.92, 0.96, 1.0)
+			)
+		)
+		row.add_child(lbl)
+
+		var cb: Button = Button.new()
+		cb.text = "已领" if claimed else ("领取奖励" if ready else "进行中")
+		cb.disabled = not ready
+		var target_qid: String = qid
+		cb.pressed.connect(func() -> void:
+			if QuestSystem.claim_quest(target_qid):
+				JianghuAudio.play_level_up()
+				_current_modal_id = ""
+				open_quest_modal()
+		)
+		row.add_child(cb)
 
 
 func _reset_modal(modal_id: String, title_text: String) -> void:

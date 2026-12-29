@@ -242,5 +242,48 @@ func _run_captures() -> void:
 	await _wait_frames(3)
 	await _save_shot("12_phase3b_smith_synthesis_ui.png")
 
+	# Shot 13: Phase 3C — Expanded 4x Xuanbo East Creek & Arched Stone Bridge + Red Fox Woods!
+	hud.call("close_modal")
+	gs.call("switch_class", "sword")
+	inv.call("grant_demo_set", 50, "righteous")
+	gs.call("set_cloak", 0)
+	player.global_position = Vector3(44.5, TerrainHeight.get_height(44.5, 0.0) + 0.65, 0.0)
+	player.call("face_toward_world_pos", Vector3(62.0, 0.0, 2.0))
+	cam.call("set_view", -65.0, -18.0, 14.5)
+	await _wait_frames(3)
+	await _save_shot("13_phase3c_xuanbo_bridge_creek.png")
+
+	# Shot 14: Phase 3C — Liuzheng Righteous Bamboo Mountain Fortress (柳正关 · 正派山城)
+	world.call("switch_map", "liuzheng")
+	await _wait_frames(4)
+	player.global_position = Vector3(0.0, 0.0, 12.0)
+	player.call("face_toward_world_pos", Vector3(0.0, 0.0, -18.0))
+	cam.call("set_view", 18.0, -16.0, 15.2)
+	await _wait_frames(3)
+	await _save_shot("14_phase3c_liuzheng_righteous_fortress.png")
+
+	# Shot 15: Phase 3C — Sanxie Evil Red-Maple Sunset Canyon Fortress (三邪关 · 红枫邪堡) + Evil Set
+	world.call("switch_map", "sanxie")
+	await _wait_frames(4)
+	gs.call("switch_class", "blade")
+	inv.call("grant_demo_set", 50, "evil")
+	gs.call("set_cloak", 2)
+	gs.call("set_enhance_level_preview", 10)
+	player.global_position = Vector3(0.0, 0.0, 12.0)
+	player.call("face_toward_world_pos", Vector3(0.0, 0.0, -18.0))
+	cam.call("set_view", -18.0, -16.0, 15.2)
+	await _wait_frames(3)
+	await _save_shot("15_phase3c_sanxie_evil_redmaple.png")
+
+	# Shot 16: Phase 3C — World Map UI (M key) + 3D Teleport Portals in Xuanbo Courtyard
+	world.call("switch_map", "xuanbo")
+	await _wait_frames(4)
+	player.global_position = Vector3(14.0, 0.0, -18.0)
+	player.call("face_toward_world_pos", Vector3(22.0, 0.0, -22.5))
+	cam.call("set_view", 150.0, -14.0, 11.5)
+	hud.call("open_world_map_modal")
+	await _wait_frames(3)
+	await _save_shot("16_phase3c_worldmap_portals_ui.png")
+
 	print("ALL_SHOTS_DONE")
 	quit(0)

@@ -48,6 +48,29 @@ func _ready() -> void:
 	hud.quick_enhance_requested.connect(_on_enhance_effect)
 	hud.job1_requested.connect(_on_job1_effect)
 	hud.job2_requested.connect(_on_job2_effect)
+	hud.map_switch_requested.connect(switch_map)
+
+
+func switch_map(target_map_id: String) -> void:
+	var mdata: Dictionary = QuestSystem.set_current_map(target_map_id)
+	if mdata.is_empty():
+		return
+	if hud != null:
+		hud.close_modal()
+	world_builder.build_world(target_map_id)
+	combat_system.reload_for_map(target_map_id)
+	var sp: Array = mdata.get("spawn", [0.0, 12.0]) as Array
+	var sx: float = float(sp[0])
+	var sz: float = float(sp[1])
+	player.global_position = Vector3(sx, TerrainHeight.get_height(sx, sz), sz)
+	player.face_toward_world_pos(Vector3(0.0, 0.0, -20.0))
+	if vfx_factory != null:
+		vfx_factory.spawn_level_up_pillar(player.global_position, false)
+	JianghuAudio.play_talisman()
+	GameState.add_log(
+		"★ 传送抵达【%s】（%s）！" % [str(mdata.get("name", target_map_id)), str(mdata.get("level_range", ""))],
+		"#7ef7ff"
+	)
 
 
 func _register_inputs() -> void:
@@ -62,6 +85,9 @@ func _register_inputs() -> void:
 	_ensure_key("toggle_panel", [KEY_C])
 	_ensure_key("toggle_qigong", [KEY_K])
 	_ensure_key("toggle_bag", [KEY_B, KEY_I])
+	_ensure_key("toggle_world_map", [KEY_M])
+	_ensure_key("toggle_quests", [KEY_L])
+	_ensure_key("return_town", [KEY_H])
 	_ensure_key("pickup_loot", [KEY_G])
 	_ensure_key("toggle_meditate", [KEY_Z])
 	_ensure_key("close_modal", [KEY_ESCAPE])
@@ -84,8 +110,7 @@ func _ensure_key(action_name: String, keys: Array[int]) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("close_modal") and hud != null and hud.is_modal_open():
-		hud.close_modal()
+	if _handle_ui_shortcuts(event):
 		return
 	if event.is_action_pressed("target_next"):
 		combat_system.cycle_target()
@@ -103,31 +128,45 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_meditate"):
 		player.toggle_meditate()
 		return
-	if event.is_action_pressed("toggle_qigong"):
-		if hud != null:
-			hud.open_qigong_modal()
-		return
-	if event.is_action_pressed("toggle_bag"):
-		if hud != null:
-			hud.open_bag_modal()
-		return
-	if event.is_action_pressed("toggle_panel"):
-		if hud != null:
-			if hud.is_modal_open():
-				hud.close_modal()
-			else:
-				hud.open_character_modal()
-		return
 	for i: int in range(1, 11):
 		if event.is_action_pressed("hotbar_%d" % i):
 			_on_hotbar_triggered(i)
 			return
 
-	# Option-3 left-click: click NPC to talk, click loot to collect, click enemy to target/attack, click ground to walk
+	# Option-3 left-click: click NPC, portal, loot pillar, enemy, or ground
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and orbit_camera != null and orbit_camera.camera != null:
 			_handle_world_left_click(mb.position)
+
+
+func _handle_ui_shortcuts(event: InputEvent) -> bool:
+	if event.is_action_pressed("close_modal") and hud != null and hud.is_modal_open():
+		hud.close_modal()
+		return true
+	if event.is_action_pressed("toggle_qigong") and hud != null:
+		hud.open_qigong_modal()
+		return true
+	if event.is_action_pressed("toggle_bag") and hud != null:
+		hud.open_bag_modal()
+		return true
+	if event.is_action_pressed("toggle_world_map") and hud != null:
+		hud.open_world_map_modal()
+		return true
+	if event.is_action_pressed("toggle_quests") and hud != null:
+		hud.open_quest_modal()
+		return true
+	if event.is_action_pressed("return_town"):
+		switch_map("xuanbo")
+		GameState.add_log("使用【回城符】瞬间返回泫勃派中心广场！", "#ffe066")
+		return true
+	if event.is_action_pressed("toggle_panel") and hud != null:
+		if hud.is_modal_open():
+			hud.close_modal()
+		else:
+			hud.open_character_modal()
+		return true
+	return false
 
 
 func _handle_world_left_click(screen_pos: Vector2) -> void:
@@ -143,6 +182,9 @@ func _handle_world_left_click(screen_pos: Vector2) -> void:
 	if collider is Node and (collider as Node).has_meta("npc_id") and hud != null:
 		hud.open_npc_modal(str((collider as Node).get_meta("npc_id")))
 		JianghuAudio.play_ui_click()
+		return
+	if collider is Node and (collider as Node).has_meta("portal_target"):
+		switch_map(str((collider as Node).get_meta("portal_target")))
 		return
 	if collider is Node and (collider as Node).has_meta("loot_ref"):
 		var drop: LootDrop3D = (collider as Node).get_meta("loot_ref") as LootDrop3D

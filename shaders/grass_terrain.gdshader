@@ -93,24 +93,26 @@ void fragment() {
 	float avenue = (1.0 - smoothstep(3.8, 5.8, abs(wp.x))) * step(-21.0, wp.y) * step(wp.y, 31.0);
 	stone_col = mix(stone_col, stone_col * vec3(1.06, 1.03, 0.96), avenue * 0.35);
 
-	// Sunlit packed-earth road leading south from Xuanbo Paifang into grinding zones
-	float road_curve = sin((wp.y - 28.0) * 0.08) * 1.6;
-	float road_dist = abs(wp.x - road_curve);
-	float road_len = smoothstep(26.0, 30.0, wp.y) * (1.0 - smoothstep(68.0, 82.0, wp.y));
+	// Sunlit packed-earth roads leading out of all 4 cardinal gates (S / N / E / W)
+	float road_curve = sin((wp.y - 28.0) * 0.06) * 1.8;
 	float road_noise = (value_noise(wp * 0.28) - 0.5) * 1.3;
-	float road_mask = (1.0 - smoothstep(2.6, 5.2, road_dist + road_noise)) * road_len;
-	float road_edge = (1.0 - smoothstep(4.2, 6.2, road_dist + road_noise)) * road_len * (1.0 - road_mask);
+	float s_road = (1.0 - smoothstep(2.6, 5.2, abs(wp.x - road_curve) + road_noise))
+		* smoothstep(26.0, 30.0, wp.y) * (1.0 - smoothstep(95.0, 125.0, wp.y));
+	float n_road = (1.0 - smoothstep(2.6, 5.2, abs(wp.x) + road_noise))
+		* smoothstep(26.0, 30.0, -wp.y) * (1.0 - smoothstep(95.0, 125.0, -wp.y));
+	float ew_road = (1.0 - smoothstep(2.6, 5.2, abs(wp.y) + road_noise))
+		* smoothstep(26.0, 30.0, abs(wp.x)) * (1.0 - smoothstep(82.0, 110.0, abs(wp.x)));
+	float road_mask = clamp(max(max(s_road, n_road), ew_road), 0.0, 1.0);
 	vec3 path_col = mix(road_color.rgb * 0.84, road_color.rgb * 1.06, value_noise(wp * 0.55));
-	float gate_stone = smoothstep(40.0, 29.0, wp.y);
-	path_col = mix(path_col, stone_col * 0.96, gate_stone * 0.72);
+	float gate_stone = smoothstep(39.0, 29.0, plaza_dist);
+	path_col = mix(path_col, stone_col * 0.96, gate_stone * 0.70);
 
-	vec3 final_col = mix(grass_col, grass_col * vec3(0.84, 0.78, 0.62), road_edge * 0.55);
-	final_col = mix(final_col, path_col, road_mask * 0.92);
+	vec3 final_col = mix(grass_col, path_col, road_mask * 0.90);
 	final_col = mix(final_col, stone_col, town_mask);
 
-	// Distant sunlit atmospheric mountain hue grading
-	float far_tint = smoothstep(68.0, 108.0, length(wp));
-	final_col = mix(final_col, mix(final_col * vec3(0.72, 0.86, 0.95), vec3(0.42, 0.62, 0.72), 0.28), far_tint * 0.55);
+	// Distant sunlit atmospheric mountain hue grading (expanded for 4x world)
+	float far_tint = smoothstep(115.0, 185.0, length(wp));
+	final_col = mix(final_col, mix(final_col * vec3(0.72, 0.86, 0.95), vec3(0.42, 0.62, 0.72), 0.28), far_tint * 0.52);
 
 	ALBEDO = final_col;
 	ROUGHNESS = mix(0.90, 0.78, town_mask);
