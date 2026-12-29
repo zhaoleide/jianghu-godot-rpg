@@ -1,0 +1,124 @@
+{
+  "maps": [
+    {
+      "id": "xuanbo",
+      "name": "泫勃派全境",
+      "subtitle": "新手圣地 · 四门四野 · Lv.1–28",
+      "faction": "neutral",
+      "level_range": "Lv.1 - Lv.28",
+      "spawn": [0.0, 12.0],
+      "walk_bounds": [-150.0, 150.0, -150.0, 150.0],
+      "sky_tint": "#ffffff",
+      "sun_color": "#fff0d1",
+      "sun_energy": 1.18,
+      "fog_color": "#add6f5",
+      "ground_tint": "#ffffff",
+      "tree_tint": "#ffffff",
+      "has_river": true,
+      "portals": [
+        {"target": "liuzheng", "label": "传送阵 → 柳正关（正派 Lv.28-55）", "pos": [22.0, -22.5], "color": "#44e8ff"},
+        {"target": "sanxie", "label": "传送阵 → 三邪关（邪派 Lv.28-55）", "pos": [-22.0, -22.5], "color": "#ff4270"}
+      ],
+      "npcs": [
+        {"id": "xuanbo_master", "slot": "npcs/xuanbo_master", "name": "泫勃派门主", "role": "一转 · 二转 · 主线", "pos": [0.0, -14.2], "yaw": 0.0, "robe_color": "#1d5f78", "trim_color": "#f2c64d", "hair_color": "#d9dfe5"},
+        {"id": "daojianxiao", "slot": "npcs/daojianxiao", "name": "刀剑笑", "role": "强化 · 四孔合成", "pos": [15.5, 4.5], "yaw": -1.35, "robe_color": "#9b3022", "trim_color": "#ffd25c", "hair_color": "#3d2d25"},
+        {"id": "jinxiangyu", "slot": "npcs/jinxiangyu", "name": "金香玉", "role": "客栈 · 补给", "pos": [-15.2, 4.5], "yaw": 1.35, "robe_color": "#d95778", "trim_color": "#ffe8a3", "hair_color": "#261b20"},
+        {"id": "weidabao", "slot": "npcs/weidabao", "name": "韦大宝", "role": "披风 · 宝石商店", "pos": [8.5, 19.2], "yaw": -2.4, "robe_color": "#2f7d57", "trim_color": "#f5cc58", "hair_color": "#2c241e"}
+      ],
+      "zone_signs": [
+        {"text": "南门灵蛙坡 (Lv.2-3)", "pos": [-9.5, 40.5]},
+        {"text": "翠坡野猪林 (Lv.5)", "pos": [8.5, 41.5]},
+        {"text": "荒坡灰狼岭 (Lv.10)", "pos": [-8.0, 59.5]},
+        {"text": "山贼据点 · 首领 (Lv.26)", "pos": [12.5, 64.5]},
+        {"text": "东郊溪桥 · 红狐林 (Lv.7)", "pos": [38.0, 6.0]},
+        {"text": "西郊伐木场 (Lv.14)", "pos": [-38.0, 6.0]},
+        {"text": "北山灵狐与魅影谷 (Lv.18-22)", "pos": [0.0, -40.0]}
+      ],
+      "monsters": [
+        {"id": "frog", "slot": "enemies/frog", "name": "巨臂灵蛙", "level": 2, "hp": 170, "atk": 14, "exp": 85, "gold": 120, "stone_chance": 0.65, "scale": 1.0, "speed": 3.4, "aggro_range": 7.5, "attack_range": 2.4, "tint": "", "spawns": [[-14.0, 44.0], [-9.5, 48.0], [-17.5, 51.0], [-11.0, 54.0]]},
+        {"id": "wild_cat", "slot": "enemies/wolf", "name": "狂躁野猫", "level": 3, "hp": 220, "atk": 18, "exp": 115, "gold": 150, "stone_chance": 0.65, "scale": 0.76, "speed": 4.5, "aggro_range": 8.0, "attack_range": 2.4, "tint": "#e89a42", "spawns": [[-26.0, 44.0], [-30.0, 50.0], [-24.0, 56.0], [-32.0, 60.0]]},
+        {"id": "boar", "slot": "enemies/boar", "name": "狂暴野猪", "level": 5, "hp": 310, "atk": 24, "exp": 165, "gold": 210, "stone_chance": 0.80, "scale": 1.15, "speed": 4.2, "aggro_range": 8.5, "attack_range": 2.7, "tint": "", "spawns": [[10.0, 45.0], [16.5, 49.0], [12.0, 55.0], [20.5, 53.5]]},
+        {"id": "red_fox", "slot": "enemies/wolf", "name": "红尾灵狐", "level": 7, "hp": 420, "atk": 32, "exp": 240, "gold": 290, "stone_chance": 0.82, "scale": 0.92, "speed": 4.9, "aggro_range": 9.0, "attack_range": 2.6, "tint": "#e6522e", "spawns": [[62.0, -8.0], [68.0, 2.0], [64.0, 12.0], [74.0, 6.0]]},
+        {"id": "wolf", "slot": "enemies/wolf", "name": "荒原灰狼", "level": 10, "hp": 540, "atk": 42, "exp": 320, "gold": 360, "stone_chance": 0.88, "scale": 1.18, "speed": 4.8, "aggro_range": 9.5, "attack_range": 2.8, "tint": "", "spawns": [[-15.0, 64.0], [-8.0, 68.5], [-13.5, 74.0], [-20.0, 72.0]]},
+        {"id": "lumberjack", "slot": "enemies/bandit_boss", "name": "狂躁伐木工", "level": 14, "hp": 780, "atk": 56, "exp": 460, "gold": 480, "stone_chance": 0.90, "scale": 0.84, "speed": 4.2, "aggro_range": 9.5, "attack_range": 2.9, "tint": "#b58454", "spawns": [[-52.0, -8.0], [-58.0, 4.0], [-62.0, 14.0], [-54.0, 18.0]]},
+        {"id": "three_tail_fox", "slot": "enemies/wolf", "name": "三尾灵狐", "level": 18, "hp": 1050, "atk": 72, "exp": 640, "gold": 650, "stone_chance": 0.92, "scale": 1.08, "speed": 5.1, "aggro_range": 10.0, "attack_range": 2.8, "tint": "#f5c2e8", "spawns": [[-18.0, -56.0], [-8.0, -64.0], [10.0, -62.0], [20.0, -55.0]]},
+        {"id": "phantom_dancer", "slot": "enemies/frog", "name": "魅影妖舞", "level": 22, "hp": 1380, "atk": 88, "exp": 860, "gold": 840, "stone_chance": 0.95, "scale": 1.24, "speed": 4.6, "aggro_range": 10.0, "attack_range": 3.0, "tint": "#b55cff", "spawns": [[-26.0, -84.0], [-10.0, -90.0], [12.0, -88.0], [26.0, -82.0]]},
+        {"id": "bandit_boss", "slot": "enemies/bandit_boss", "name": "血斧山贼首领", "level": 26, "hp": 2250, "atk": 108, "exp": 1450, "gold": 1400, "stone_chance": 1.0, "is_boss": true, "scale": 1.55, "speed": 4.6, "aggro_range": 11.0, "attack_range": 3.4, "tint": "", "spawns": [[17.0, 72.0], [0.0, -108.0]]}
+      ]
+    },
+    {
+      "id": "liuzheng",
+      "name": "柳正关 · 正派山城",
+      "subtitle": "竹林翠峦 · 正派主城 · Lv.28–55",
+      "faction": "righteous",
+      "level_range": "Lv.28 - Lv.55",
+      "spawn": [0.0, 10.0],
+      "walk_bounds": [-135.0, 135.0, -135.0, 135.0],
+      "sky_tint": "#d8fff4",
+      "sun_color": "#f4ffe8",
+      "sun_energy": 1.24,
+      "fog_color": "#a8e6dc",
+      "ground_tint": "#b8f0c8",
+      "tree_tint": "#74e8a8",
+      "has_river": true,
+      "portals": [
+        {"target": "xuanbo", "label": "传送阵 → 返回泫勃派", "pos": [-18.0, 20.0], "color": "#ffe266"},
+        {"target": "sanxie", "label": "传送阵 → 三邪关（邪派峡谷）", "pos": [18.0, 20.0], "color": "#ff4270"}
+      ],
+      "npcs": [
+        {"id": "liuzheng_master", "slot": "npcs/xuanbo_master", "name": "柳正关主", "role": "正派二转 · 关外导师", "pos": [0.0, -13.5], "yaw": 0.0, "robe_color": "#1a88a8", "trim_color": "#ffe675", "hair_color": "#e8f2f5"},
+        {"id": "daojianxiao", "slot": "npcs/daojianxiao", "name": "柳正神匠", "role": "强化 · 四孔合成", "pos": [14.5, 4.0], "yaw": -1.35, "robe_color": "#24648c", "trim_color": "#ffd25c", "hair_color": "#3d2d25"},
+        {"id": "jinxiangyu", "slot": "npcs/jinxiangyu", "name": "柳正药师", "role": "休憩 · 补给", "pos": [-14.5, 4.0], "yaw": 1.35, "robe_color": "#38a898", "trim_color": "#ffe8a3", "hair_color": "#261b20"}
+      ],
+      "zone_signs": [
+        {"text": "竹林猛虎岭 (Lv.32)", "pos": [-14.0, 44.0]},
+        {"text": "巨熊峭壁 (Lv.38)", "pos": [18.0, 46.0]},
+        {"text": "翠竹剑奴谷 (Lv.44)", "pos": [-22.0, 74.0]},
+        {"text": "铁甲山贼王营寨 (Lv.50 Boss)", "pos": [14.0, 82.0]}
+      ],
+      "monsters": [
+        {"id": "jade_tiger", "slot": "enemies/wolf", "name": "青面猛虎", "level": 32, "hp": 2650, "atk": 135, "exp": 1650, "gold": 1450, "stone_chance": 0.92, "scale": 1.38, "speed": 5.2, "aggro_range": 10.5, "attack_range": 3.0, "tint": "#45d49e", "spawns": [[-18.0, 48.0], [-10.0, 54.0], [-24.0, 58.0], [-14.0, 62.0]]},
+        {"id": "crimson_bear", "slot": "enemies/boar", "name": "赤血巨熊", "level": 38, "hp": 3600, "atk": 168, "exp": 2250, "gold": 1950, "stone_chance": 0.95, "scale": 1.52, "speed": 4.5, "aggro_range": 10.5, "attack_range": 3.2, "tint": "#c45a38", "spawns": [[16.0, 50.0], [26.0, 56.0], [18.0, 64.0], [28.0, 68.0]]},
+        {"id": "bamboo_swordsman", "slot": "enemies/bandit_boss", "name": "竹林剑奴", "level": 44, "hp": 4800, "atk": 205, "exp": 3100, "gold": 2600, "stone_chance": 0.96, "scale": 0.92, "speed": 5.0, "aggro_range": 11.0, "attack_range": 3.2, "tint": "#48c2d8", "spawns": [[-28.0, 78.0], [-16.0, 84.0], [-26.0, 92.0], [-10.0, 96.0], [42.0, -14.0]]},
+        {"id": "iron_bandit_king", "slot": "enemies/bandit_boss", "name": "铁甲山贼王", "level": 50, "hp": 8800, "atk": 260, "exp": 6200, "gold": 5400, "stone_chance": 1.0, "is_boss": true, "scale": 1.66, "speed": 4.8, "aggro_range": 12.0, "attack_range": 3.6, "tint": "#6ca4ff", "spawns": [[16.0, 92.0], [0.0, -68.0]]}
+      ]
+    },
+    {
+      "id": "sanxie",
+      "name": "三邪关 · 红枫邪堡",
+      "subtitle": "残阳红枫 · 邪派主城 · Lv.28–55",
+      "faction": "evil",
+      "level_range": "Lv.28 - Lv.55",
+      "spawn": [0.0, 10.0],
+      "walk_bounds": [-135.0, 135.0, -135.0, 135.0],
+      "sky_tint": "#ffb8a0",
+      "sun_color": "#ff9e70",
+      "sun_energy": 1.15,
+      "fog_color": "#d88a78",
+      "ground_tint": "#e8b494",
+      "tree_tint": "#f04c2c",
+      "has_river": false,
+      "portals": [
+        {"target": "xuanbo", "label": "传送阵 → 返回泫勃派", "pos": [-18.0, 20.0], "color": "#ffe266"},
+        {"target": "liuzheng", "label": "传送阵 → 柳正关（正派山城）", "pos": [18.0, 20.0], "color": "#44e8ff"}
+      ],
+      "npcs": [
+        {"id": "sanxie_master", "slot": "npcs/xuanbo_master", "name": "三邪关主", "role": "邪派二转 · 魔尊导师", "pos": [0.0, -13.5], "yaw": 0.0, "robe_color": "#6e162c", "trim_color": "#ff5268", "hair_color": "#261424"},
+        {"id": "daojianxiao", "slot": "npcs/daojianxiao", "name": "三邪魔匠", "role": "强化 · 四孔合成", "pos": [14.5, 4.0], "yaw": -1.35, "robe_color": "#7a1828", "trim_color": "#ff8844", "hair_color": "#2d1d22"},
+        {"id": "jinxiangyu", "slot": "npcs/jinxiangyu", "name": "三邪客栈", "role": "休憩 · 补给", "pos": [-14.5, 4.0], "yaw": 1.35, "robe_color": "#8f2454", "trim_color": "#ffb2c4", "hair_color": "#1e1218"}
+      ],
+      "zone_signs": [
+        {"text": "赤血魔狼谷 (Lv.32)", "pos": [-14.0, 44.0]},
+        {"text": "黑风刀寨 (Lv.38)", "pos": [18.0, 46.0]},
+        {"text": "鬼面妖蛛窟 (Lv.44)", "pos": [-22.0, 74.0]},
+        {"text": "赤炎巨魔坛 (Lv.52 Boss)", "pos": [14.0, 82.0]}
+      ],
+      "monsters": [
+        {"id": "blood_wolf", "slot": "enemies/wolf", "name": "赤血魔狼", "level": 32, "hp": 2800, "atk": 144, "exp": 1750, "gold": 1520, "stone_chance": 0.92, "scale": 1.34, "speed": 5.4, "aggro_range": 10.5, "attack_range": 3.0, "tint": "#d92838", "spawns": [[-18.0, 48.0], [-10.0, 54.0], [-24.0, 58.0], [-14.0, 62.0]]},
+        {"id": "heifeng_blade", "slot": "enemies/bandit_boss", "name": "黑风寨刀客", "level": 38, "hp": 3850, "atk": 178, "exp": 2400, "gold": 2050, "stone_chance": 0.95, "scale": 0.92, "speed": 4.9, "aggro_range": 10.5, "attack_range": 3.2, "tint": "#4c2238", "spawns": [[16.0, 50.0], [26.0, 56.0], [18.0, 64.0], [28.0, 68.0]]},
+        {"id": "ghost_spider", "slot": "enemies/frog", "name": "鬼面妖蛛", "level": 44, "hp": 5100, "atk": 216, "exp": 3250, "gold": 2750, "stone_chance": 0.96, "scale": 1.36, "speed": 4.8, "aggro_range": 11.0, "attack_range": 3.1, "tint": "#9e24c4", "spawns": [[-28.0, 78.0], [-16.0, 84.0], [-26.0, 92.0], [-10.0, 96.0], [-44.0, -14.0]]},
+        {"id": "flame_demon_lord", "slot": "enemies/bandit_boss", "name": "赤炎巨魔", "level": 52, "hp": 9600, "atk": 282, "exp": 6800, "gold": 6000, "stone_chance": 1.0, "is_boss": true, "scale": 1.72, "speed": 4.9, "aggro_range": 12.0, "attack_range": 3.8, "tint": "#ff3218", "spawns": [[16.0, 92.0], [0.0, -68.0]]}
+      ]
+    }
+  ]
+}
