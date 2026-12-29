@@ -1,0 +1,190 @@
+{
+  "cloaks": [
+    {
+      "id": "xuanbo_azure",
+      "name": "泫勃青锋披风",
+      "color": "#1d6fa5",
+      "trim_color": "#f2c85b",
+      "hp_bonus": 40,
+      "atk_bonus": 6,
+      "def_bonus": 4,
+      "desc": "泫勃派弟子制式战袍，青蓝缎面金线镶边，飘逸飒爽。"
+    },
+    {
+      "id": "ice_fox",
+      "name": "寒冰白狐披风",
+      "color": "#e8f4fa",
+      "trim_color": "#5ad4ff",
+      "hp_bonus": 80,
+      "atk_bonus": 10,
+      "def_bonus": 8,
+      "desc": "雪原白狐绒毛织就，淡冰蓝滚边，轻盈绝尘。"
+    },
+    {
+      "id": "flame_dragon",
+      "name": "烈焰金龙披风",
+      "color": "#c92b28",
+      "trim_color": "#ffd654",
+      "hp_bonus": 130,
+      "atk_bonus": 18,
+      "def_bonus": 10,
+      "desc": "绣有炽焰蟠龙纹的尊享门派战袍，红金交映霸气外露。"
+    }
+  ],
+  "enhance_table": [
+    {"level": 0, "atk_bonus": 0, "stone_cost": 0, "gold_cost": 0, "rate": 1.0, "tier": "none", "label": "凡铁无光"},
+    {"level": 1, "atk_bonus": 6, "stone_cost": 1, "gold_cost": 100, "rate": 1.0, "tier": "none", "label": "微锋初开"},
+    {"level": 2, "atk_bonus": 12, "stone_cost": 1, "gold_cost": 150, "rate": 1.0, "tier": "none", "label": "精钢淬火"},
+    {"level": 3, "atk_bonus": 19, "stone_cost": 1, "gold_cost": 200, "rate": 1.0, "tier": "none", "label": "寒铁生辉"},
+    {"level": 4, "atk_bonus": 27, "stone_cost": 2, "gold_cost": 260, "rate": 0.95, "tier": "faint", "label": "初显微芒"},
+    {"level": 5, "atk_bonus": 36, "stone_cost": 2, "gold_cost": 320, "rate": 0.92, "tier": "faint", "label": "剑气微鸣"},
+    {"level": 6, "atk_bonus": 48, "stone_cost": 2, "gold_cost": 400, "rate": 0.88, "tier": "cyan_6", "label": "+6 寒青流光"},
+    {"level": 7, "atk_bonus": 62, "stone_cost": 3, "gold_cost": 520, "rate": 0.82, "tier": "cyan_6", "label": "+7 碧海龙吟"},
+    {"level": 8, "atk_bonus": 80, "stone_cost": 3, "gold_cost": 680, "rate": 0.78, "tier": "gold_violet_8", "label": "+8 鎏金紫芒"},
+    {"level": 9, "atk_bonus": 102, "stone_cost": 4, "gold_cost": 850, "rate": 0.72, "tier": "gold_violet_8", "label": "+9 紫霄天雷"},
+    {"level": 10, "atk_bonus": 135, "stone_cost": 5, "gold_cost": 1200, "rate": 0.68, "tier": "flame_dragon_10", "label": "+10 炽焰龙纹"}
+  ],
+  "npcs": [
+    {
+      "id": "xuanbo_master",
+      "slot": "npcs/xuanbo_master",
+      "name": "泫勃派门主",
+      "role": "一转 · 主线",
+      "pos": [0.0, -14.2],
+      "yaw": 0.0,
+      "robe_color": "#1d5f78",
+      "trim_color": "#f2c64d",
+      "hair_color": "#d9dfe5",
+      "dialogue": "少侠初入江湖，可先赴南门外翠坡历练。达 10 级后归来找我，即可晋升【一转高手】解禁绝技！"
+    },
+    {
+      "id": "daojianxiao",
+      "slot": "npcs/daojianxiao",
+      "name": "刀剑笑",
+      "role": "强化 · 神兵",
+      "pos": [15.5, 4.5],
+      "yaw": -1.35,
+      "robe_color": "#9b3022",
+      "trim_color": "#ffd25c",
+      "hair_color": "#3d2d25",
+      "dialogue": "哈哈！想让兵器发光？给我强化石和银两，包你打出 +6 寒青流光、+8 鎏金紫芒、+10 炽焰龙纹！"
+    },
+    {
+      "id": "jinxiangyu",
+      "slot": "npcs/jinxiangyu",
+      "name": "金香玉",
+      "role": "客栈 · 补给",
+      "pos": [-15.2, 4.5],
+      "yaw": 1.35,
+      "robe_color": "#d95778",
+      "trim_color": "#ffe8a3",
+      "hair_color": "#261b20",
+      "dialogue": "打怪累了吧？客栈歇脚免费回满气血内力，金创药和野生人参管够！"
+    },
+    {
+      "id": "weidabao",
+      "slot": "npcs/weidabao",
+      "name": "韦大宝",
+      "role": "披风 · 杂货",
+      "pos": [8.5, 19.2],
+      "yaw": -2.4,
+      "robe_color": "#2f7d57",
+      "trim_color": "#f5cc58",
+      "hair_color": "#2c241e",
+      "dialogue": "行走江湖怎能少了一件拉风的门派披风？青锋、白狐、烈焰金龙随你换着穿！"
+    }
+  ],
+  "monsters": [
+    {
+      "id": "frog",
+      "slot": "enemies/frog",
+      "name": "巨臂灵蛙",
+      "level": 2,
+      "hp": 170,
+      "atk": 14,
+      "exp": 85,
+      "gold": 120,
+      "stone_chance": 0.65,
+      "scale": 1.0,
+      "speed": 3.4,
+      "aggro_range": 7.5,
+      "attack_range": 2.4,
+      "zone_name": "南门灵蛙坡",
+      "spawns": [
+        [-14.0, 44.0],
+        [-9.5, 48.0],
+        [-17.5, 51.0],
+        [-11.0, 54.0]
+      ]
+    },
+    {
+      "id": "boar",
+      "slot": "enemies/boar",
+      "name": "狂暴野猪",
+      "level": 5,
+      "hp": 310,
+      "atk": 24,
+      "exp": 150,
+      "gold": 210,
+      "stone_chance": 0.80,
+      "scale": 1.15,
+      "speed": 4.2,
+      "aggro_range": 8.5,
+      "attack_range": 2.7,
+      "zone_name": "翠坡野猪林",
+      "spawns": [
+        [10.0, 45.0],
+        [16.5, 49.0],
+        [12.0, 55.0],
+        [20.5, 53.5]
+      ]
+    },
+    {
+      "id": "wolf",
+      "slot": "enemies/wolf",
+      "name": "荒原灰狼",
+      "level": 8,
+      "hp": 470,
+      "atk": 34,
+      "exp": 240,
+      "gold": 320,
+      "stone_chance": 0.90,
+      "scale": 1.18,
+      "speed": 4.8,
+      "aggro_range": 9.5,
+      "attack_range": 2.8,
+      "zone_name": "荒坡灰狼岭",
+      "spawns": [
+        [-15.0, 64.0],
+        [-8.0, 68.5],
+        [-13.5, 74.0]
+      ]
+    },
+    {
+      "id": "bandit_boss",
+      "slot": "enemies/bandit_boss",
+      "name": "血斧山贼首领",
+      "level": 12,
+      "hp": 1150,
+      "atk": 52,
+      "exp": 560,
+      "gold": 850,
+      "stone_chance": 1.0,
+      "is_boss": true,
+      "scale": 1.55,
+      "speed": 4.5,
+      "aggro_range": 10.5,
+      "attack_range": 3.4,
+      "zone_name": "山贼据点",
+      "spawns": [
+        [17.0, 72.0]
+      ]
+    }
+  ],
+  "zone_signs": [
+    {"text": "南门灵蛙坡 (Lv.2)", "pos": [-9.5, 40.5]},
+    {"text": "翠坡野猪林 (Lv.5)", "pos": [8.5, 41.5]},
+    {"text": "荒坡灰狼岭 (Lv.8)", "pos": [-8.0, 59.5]},
+    {"text": "山贼据点 · 首领 (Lv.12)", "pos": [12.5, 64.5]}
+  ]
+}
