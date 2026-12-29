@@ -116,10 +116,11 @@ static func build_humanoid_rig(
 	var custom: Node3D = AssetSlots.try_load_slot(slot_id, target_height, 1)
 	if custom != null:
 		root.add_child(custom)
+		_style_anime_materials(custom)
 		var skel: Skeleton3D = find_first_node(custom, "Skeleton3D") as Skeleton3D
 		var anim: AnimationPlayer = find_first_node(custom, "AnimationPlayer") as AnimationPlayer
-		var hand_bone: String = find_bone_name(skel, ["middlehand", "hand", "wrist"], "r")
-		var chest_bone: String = find_bone_name(skel, ["chest", "torso", "spine"])
+		var hand_bone: String = find_bone_name(skel, ["r_hand", "middlehand", "hand", "wrist"], "r")
+		var chest_bone: String = find_bone_name(skel, ["upperchest", "chest", "torso", "spine"])
 		var head_bone: String = find_bone_name(skel, ["head"])
 
 		var bone_scale_comp: float = 1.0
@@ -128,7 +129,7 @@ static func build_humanoid_rig(
 
 		var custom_sock: Node3D = Node3D.new()
 		custom_sock.name = "WeaponSocket"
-		custom_sock.position = Vector3(-0.34, target_height * 0.56, 0.22)
+		custom_sock.position = Vector3(-0.30, target_height * 0.50, 0.22)
 		custom_sock.rotation_degrees = Vector3(44.0, -14.0, 20.0)
 		custom_sock.scale = Vector3.ONE * 1.05
 		root.add_child(custom_sock)
@@ -137,24 +138,17 @@ static func build_humanoid_rig(
 		var cloak_mesh_node: MeshInstance3D = find_mesh_by_substr(custom, "WuxiaCloak")
 		var cloak_trim_node: MeshInstance3D = find_mesh_by_substr(custom, "WuxiaCloakTrim")
 		if has_cloak and cloak_mesh_node == null:
-			var cloak_scene: Node3D = AssetSlots.try_load_slot("props/prop_wuxia_cloak", 0.96, 0)
+			var cloak_scene: Node3D = AssetSlots.try_load_slot("props/prop_wuxia_cloak", 0.94, 0)
 			if cloak_scene != null:
 				cloak_pivot = Node3D.new()
 				cloak_pivot.name = "CloakPivot"
-				cloak_pivot.position = Vector3(0.0, target_height * 0.78, -0.14)
-				cloak_pivot.rotation_degrees = Vector3(6.0, 0.0, 0.0)
+				cloak_pivot.position = Vector3(0.0, target_height * 0.76, -0.10)
+				cloak_pivot.rotation_degrees = Vector3(5.0, 0.0, 0.0)
 				cloak_pivot.add_child(cloak_scene)
 				root.add_child(cloak_pivot)
 				cloak_mesh_node = find_mesh_by_substr(cloak_scene, "WuxiaCloak")
 				cloak_trim_node = find_mesh_by_substr(cloak_scene, "WuxiaCloakTrim")
 				_set_unique_cloak_mats(cloak_mesh_node, cloak_trim_node, cloak_color, trim_color)
-
-		if slot_id == "player/hero":
-			var knot: Node3D = AssetSlots.try_load_slot("props/prop_topknot", 0.36, 0)
-			if knot != null:
-				knot.position = Vector3(0.0, target_height * 0.94, -0.11)
-				knot.rotation_degrees = Vector3(0.0, 180.0, 0.0)
-				root.add_child(knot)
 
 		return {
 			"root": root,
@@ -196,6 +190,48 @@ static func _set_unique_cloak_mats(
 		tm.metallic = 0.72
 		tm.cull_mode = BaseMaterial3D.CULL_DISABLED
 		ct.material_override = tm
+
+
+static func _style_anime_materials(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		var surf_cnt: int = mi.mesh.get_surface_count() if mi.mesh != null else 0
+		for si: int in range(surf_cnt):
+			var mat: Material = mi.get_active_material(si)
+			if not (mat is StandardMaterial3D):
+				continue
+			var sm: StandardMaterial3D = mat as StandardMaterial3D
+			var mn: String = sm.resource_name.to_lower()
+			var dup: StandardMaterial3D = sm.duplicate() as StandardMaterial3D
+			dup.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+			if "wuxiagarmentgold" not in mn:
+				dup.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				dup.roughness = 0.88 if "hair" not in mn else 0.72
+			if "face_00_skin" in mn or "body_00_skin" in mn:
+				dup.emission_enabled = true
+				dup.emission = Color(1.0, 0.96, 0.92)
+				dup.emission_texture = dup.albedo_texture
+				dup.emission_energy_multiplier = 0.05 if "face" in mn else 0.03
+			elif "eyewhite" in mn or "eyeiris" in mn or "eyehighlight" in mn:
+				dup.emission_enabled = true
+				dup.emission = Color(1.0, 1.0, 1.0)
+				dup.emission_texture = dup.albedo_texture
+				dup.emission_energy_multiplier = 0.16
+			if "eyeiris" in mn:
+				dup.render_priority = 1
+			elif "eyehighlight" in mn or "eyeextra" in mn:
+				dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				dup.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+				dup.cull_mode = BaseMaterial3D.CULL_DISABLED
+				dup.render_priority = 2
+			elif "faceeyeline" in mn or "faceeyelash" in mn or "facebrow" in mn:
+				dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				dup.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+				dup.cull_mode = BaseMaterial3D.CULL_DISABLED
+				dup.render_priority = 3
+			mi.set_surface_override_material(si, dup)
+	for ch: Node in node.get_children():
+		_style_anime_materials(ch)
 
 
 static func update_cloak_visual(rig: Dictionary, cloak_color: Color, trim_color: Color) -> void:

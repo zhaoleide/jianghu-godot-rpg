@@ -141,5 +141,22 @@ func _run_captures() -> void:
 	vfx.call("spawn_level_up_pillar", player.global_position, true)
 	await _save_shot("06_paifang_job1_ascension.png")
 
+	# Shot 7: Unobstructed front 3/4 portrait of Hero & Jinxiangyu in sunlit Xuanbo courtyard!
+	for ch: Node in vfx.get_children():
+		ch.queue_free()
+	gs.set("rage", 0.0)
+	gs.set("rage_active_timer", 0.0)
+	var rage_ring: Node3D = player.get("_rage_aura_ring") as Node3D
+	if rage_ring != null:
+		rage_ring.visible = false
+	gs.call("switch_class", "sword")
+	gs.call("set_cloak", 0)
+	gs.call("set_enhance_level_preview", 6)
+	player.global_position = Vector3(-13.8, 0.0, 5.1)
+	player.call("face_toward_world_pos", Vector3(-11.2, 0.0, 8.2))
+	cam.call("set_view", 142.0, -5.0, 3.6)
+	await _wait_frames(3)
+	await _save_shot("07_hero_jinxiangyu_closeup.png")
+
 	print("ALL_SHOTS_DONE")
 	quit(0)
